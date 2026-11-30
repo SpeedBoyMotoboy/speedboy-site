@@ -268,6 +268,11 @@ footer { background: var(--dark); color: rgba(255,255,255,0.6); padding: 3rem 2r
 .pedido-enviar { justify-content: center; border: 0; cursor: pointer; margin: 0.5rem 0 0.75rem; }
 .pedido-enviar:disabled { opacity: 0.6; cursor: wait; }
 .pedido-aviso { background: #fff4ec; border-left: 4px solid var(--orange); padding: 1rem; border-radius: 6px; }
+.pedido-campos { display: flex; flex-direction: column; gap: 0.35rem; border-left: 4px solid var(--orange); padding: 0.25rem 0 0.75rem 0.9rem; margin-top: 0.5rem; }
+.pedido-campos .pedido-campos-titulo { font-weight: 700; color: var(--blue); margin-top: 0.25rem; }
+.pedido-regras { background: #f5f7fb; border: 1.5px solid #cfd6e4; border-radius: 8px; padding: 0.9rem 1rem; margin-top: 1rem; }
+.pedido-regras ul { margin: 0.5rem 0 0.25rem 1.1rem; padding: 0; color: var(--dark); font-size: 0.9rem; line-height: 1.5; }
+.pedido-form .campo-erro { border-color: #c62828 !important; box-shadow: 0 0 0 3px rgba(198,40,40,0.15); }
 .pedido-pronto { text-align: center; padding: 2rem 1rem; }
 .pedido-pronto > i { font-size: 3.5rem; color: #2e7d32; }
 .pedido-pronto h2 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 2rem; color: var(--blue); text-transform: uppercase; margin: 0.75rem 0; }

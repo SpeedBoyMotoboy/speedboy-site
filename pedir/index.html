@@ -79,6 +79,8 @@
         <label class="pedido-check"><input type="checkbox" id="um-local"> Apenas um endereço</label>
       </div>
 
+      <div id="bloco-campos" class="pedido-campos" hidden></div>
+
       <div id="bloco-coleta">
         <label for="coleta">Onde coletamos?</label>
         <div class="pedido-endereco">
@@ -124,9 +126,10 @@
 
       <div id="bloco-extra">
 
-      <label for="recebe">Quem recebe na entrega?</label>
-      <input id="recebe" name="recebe" maxlength="80" placeholder="Nome de quem recebe">
-      <input id="recebe-tel" name="recebe-tel" type="tel" inputmode="tel" maxlength="20" placeholder="Telefone de quem recebe">
+      <label for="recebe">Nome de quem recebe <span class="opcional">(se não for você)</span></label>
+      <input id="recebe" name="recebe" maxlength="80" placeholder="Ex.: Maria">
+      <label for="recebe-tel">WhatsApp de quem recebe</label>
+      <input id="recebe-tel" name="recebe-tel" type="tel" inputmode="tel" maxlength="20" placeholder="(27) 99999-9999">
       </div>
 
       <h2 class="pedido-titulo">2. Seus dados</h2>
@@ -140,8 +143,14 @@
 
       <input class="pedido-isca" style="position:absolute;left:-9999px" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
 
+      <div id="bloco-regras" class="pedido-regras" hidden>
+        <strong>Regras do pedido</strong>
+        <ul id="regras-lista"></ul>
+        <label class="pedido-check" for="aceite"><input type="checkbox" id="aceite"> Li e aceito</label>
+      </div>
+
       <div class="pedido-erro" id="erro" role="alert"></div>
-      <button type="submit" class="btn-primary pedido-enviar" id="enviar"><i class="fab fa-whatsapp"></i> Enviar pedido pelo WhatsApp</button>
+      <button type="submit" class="btn-primary pedido-enviar" id="enviar"><i class="fas fa-motorcycle"></i> Pedir motoboy</button>
       <small class="pedido-dica">Coletas de segunda a sexta, até 18h — Vila Velha, Vitória, Serra, Cariacica e Viana. Ao enviar, aparece o valor e o Pix para pagamento. O motoboy só finaliza a entrega depois do pagamento confirmado. Depois é só mandar a mensagem no WhatsApp da SpeedBoy.</small>
     </form>
 

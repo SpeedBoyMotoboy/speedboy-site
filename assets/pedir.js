@@ -225,6 +225,7 @@
     ajustarDetalhes();
     ajustarLocais();
     aplicarAcrescimos(info.acrescimos);
+    mostrarRegras(info.regras);
     soAgendamento(info.horario);
     marcarUrgente();
     carregarGoogle();
@@ -281,7 +282,6 @@
       : `Desligado: entrega normal, na rota, sem pressa (mais barata).${acr.urgente_pct ? ` Urgente: +${acr.urgente_pct}%.` : ''}`;
     urgente.closest('.pedido-urgente').classList.toggle('ligado', urg);
     $('bloco-tipo').hidden = urg;
-    $('bloco-extra').hidden = urg;
     $('bloco-cnpj').hidden = urg;
     $('bloco-hora').hidden = urg;
     $('urgente-audio').hidden = !urg;
@@ -292,7 +292,83 @@
       detalhes.placeholder = 'Conte rapidinho: o que é e se tem algo importante (horário, com quem falar)';
       dica.textContent = 'Só o essencial. O resto a gente confirma com você no WhatsApp.';
     } else ajustarDetalhes();
+    montarCampos();
   }
+  // ── Campos do serviço (tabela de 28/11 no sistema): cada tipo pede o que o motoboy precisa
+  // (galpão e doca, quem recebe, referência…) e o "Li e aceito" das regras. Sem isso o sistema recusa o pedido.
+  const blocoCampos = $('bloco-campos');
+  const blocoRegras = $('bloco-regras');
+  const aceite = $('aceite');
+  const respostas = {};
+  const camposDoServico = () => (urgente.checked ? [] : (servMeta.get(servico.value)?.campos || []));
+  const temRecebe = () => camposDoServico().some((cp) => cp.id === 'recebe');
+  const precisaAceite = () => !urgente.checked && Boolean(servico.value);
+
+  function montarCampos() {
+    const lista = camposDoServico();
+    blocoCampos.innerHTML = '';
+    blocoCampos.hidden = lista.length === 0;
+    if (lista.length) {
+      const t = document.createElement('div');
+      t.className = 'pedido-campos-titulo';
+      t.textContent = 'O motoboy precisa saber:';
+      blocoCampos.append(t);
+    }
+    for (const cp of lista) {
+      const id = 'cp-' + cp.id;
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = cp.rotulo;
+      if (!cp.obrig) {
+        const op = document.createElement('span');
+        op.className = 'opcional';
+        op.textContent = ' (opcional)';
+        label.append(op);
+      }
+      let campo;
+      if (cp.tipo === 'opcoes') {
+        campo = document.createElement('select');
+        campo.append(new Option('Escolha…', ''));
+        (cp.opcoes || []).forEach(([v, rot]) => campo.append(new Option(rot, v)));
+      } else {
+        campo = document.createElement('input');
+        if (cp.tipo === 'numero') { campo.type = 'number'; campo.min = '1'; campo.max = '50'; campo.inputMode = 'numeric'; }
+        campo.maxLength = 300;
+      }
+      campo.id = id;
+      campo.value = respostas[cp.id] || '';
+      campo.addEventListener(cp.tipo === 'opcoes' ? 'change' : 'input', () => {
+        respostas[cp.id] = campo.value.trim();
+        campo.classList.remove('campo-erro');
+      });
+      blocoCampos.append(label, campo);
+      if (cp.ajuda) {
+        const d = document.createElement('small');
+        d.className = 'pedido-dica';
+        d.textContent = cp.ajuda;
+        blocoCampos.append(d);
+      }
+    }
+    // Serviço que já pergunta "quem recebe" esconde os campos soltos de quem recebe (não pedir duas vezes).
+    $('bloco-extra').hidden = urgente.checked || temRecebe();
+    blocoRegras.hidden = !precisaAceite() || !$('regras-lista').children.length;
+  }
+  function mostrarRegras(regras) {
+    const ul = $('regras-lista');
+    ul.innerHTML = '';
+    (Array.isArray(regras) ? regras : []).forEach((r) => { const li = document.createElement('li'); li.textContent = r; ul.append(li); });
+    montarCampos();
+  }
+  servico.addEventListener('change', montarCampos);
+  // Erro sempre leva o cliente até o campo certo.
+  function apontar(campo, texto) {
+    erro.textContent = texto;
+    if (!campo) return;
+    campo.classList.add('campo-erro');
+    campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    campo.focus({ preventScroll: true });
+  }
+
   if (/[?&]urgente=(1|sim|true)\b/i.test(location.search)) urgente.checked = true;
   urgente.addEventListener('change', marcarUrgente);
   marcarUrgente();
@@ -300,10 +376,15 @@
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     erro.textContent = '';
+    form.querySelectorAll('.campo-erro').forEach((c) => c.classList.remove('campo-erro'));
     const so = umLocal.checked;
     const campos = ['servico', 'coleta', 'entrega', 'detalhes', 'nome'].map($).filter((c) => c.required && !c.hidden);
     const falta = campos.find((c) => !c.value.trim());
-    if (falta) { erro.textContent = 'Preencha: ' + (form.querySelector(`label[for="${falta.id}"]`)?.textContent || 'campo obrigatório') + '.'; falta.focus(); return; }
+    if (falta) return apontar(falta, 'Preencha: ' + (form.querySelector(`label[for="${falta.id}"]`)?.textContent || 'campo obrigatório') + '.');
+    const listaCampos = camposDoServico();
+    const faltaCampo = listaCampos.find((cp) => cp.obrig && !(respostas[cp.id] || '').trim());
+    if (faltaCampo) return apontar($('cp-' + faltaCampo.id), `Preencha: ${faltaCampo.rotulo}.`);
+    if (precisaAceite() && !blocoRegras.hidden && !aceite.checked) return apontar(aceite, 'Leia as regras do pedido e marque "Li e aceito".');
     if (places) {
       for (const campo of so ? ['entrega'] : ['coleta', 'entrega']) {
         if (!escolhido[campo]) { erro.textContent = 'Escolha o endereço na lista de sugestões (com número).'; $(campo).focus(); return; }
@@ -328,7 +409,13 @@
       if (e) return { endereco: compl ? `${base} — ${compl}` : base, lat: e.lat, lon: e.lon, compl: '' };
       return { endereco: base, lat: null, lon: null, compl };
     };
-    const entrega = { ...ponto('entrega'), contato: [$('recebe').value.trim(), $('recebe-tel').value.trim()].filter(Boolean).join(' ') };
+    const contatoSolto = [$('recebe').value.trim(), $('recebe-tel').value.trim()].filter(Boolean).join(' ');
+    const entrega = { ...ponto('entrega'), contato: temRecebe() ? (respostas.recebe || '') : (urgente.checked ? '' : contatoSolto) };
+    const respostasEnviadas = Object.fromEntries(listaCampos.filter((cp) => respostas[cp.id]).map((cp) => [cp.id, respostas[cp.id]]));
+    const linhasCampos = listaCampos.filter((cp) => respostas[cp.id]).map((cp) => {
+      const v = cp.tipo === 'opcoes' ? ((cp.opcoes || []).find(([x]) => x === respostas[cp.id])?.[1] || respostas[cp.id]) : respostas[cp.id];
+      return `*${cp.rotulo.replace(/\?$/, '')}:* ${v}`;
+    });
     const coleta = so ? { endereco: entrega.endereco, lat: entrega.lat, lon: entrega.lon, compl: '' } : ponto('coleta');
     const comCompl = (p) => (p.compl ? `${p.endereco} — ${p.compl}` : p.endereco);
     const nomeServico = !urgente.checked && servico.value ? servico.selectedOptions[0].textContent.trim() : '';
@@ -352,6 +439,8 @@
       agendada_para: ht === 'agendar' ? $('hora-dia').value : undefined,
       coleta: { endereco: coleta.endereco, lat: coleta.lat, lon: coleta.lon },
       entrega: { endereco: entrega.endereco, lat: entrega.lat, lon: entrega.lon, contato: entrega.contato },
+      campos: listaCampos.length ? respostasEnviadas : undefined,
+      aceite: precisaAceite() ? aceite.checked : undefined,
     };
     enviar.disabled = true;
     try {
@@ -362,6 +451,7 @@
         // A conferência achou outro tipo de serviço: troca e reenvia uma vez.
         if (e.dados?.erro !== 'servico_diferente' || !e.dados.servico_id) throw e;
         servico.value = String(e.dados.servico_id);
+        montarCampos();
         r = await chamar('POST', '/api/publico/pedidos', { ...corpo, servico_id: e.dados.servico_id });
       }
       try { localStorage.setItem('speed_pedido', JSON.stringify({ nome: corpo.nome, cnpj: cnpj ? fmtCnpj(cnpj) : '' })); } catch (e) { /* sem armazenamento */ }
@@ -374,6 +464,7 @@
         nomeServico && `*Serviço:* ${nomeServico}`,
         so ? `*Endereço:* ${comCompl(entrega)}` : `*Coleta:* ${comCompl(coleta)}\n*Entrega:* ${comCompl(entrega)}`,
         `*Detalhes:* ${detalhes.value.trim()}`,
+        ...linhasCampos,
         `*Tamanho:* ${tamanho}`,
         textoHora && `*Horário:* ${textoHora}`,
         entrega.contato && `*Quem recebe:* ${entrega.contato}`,
@@ -401,7 +492,9 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (!comPix) setTimeout(() => { window.location.href = link; }, 600);
     } catch (e) {
-      erro.textContent = e.message || 'Não foi possível enviar agora. Tente de novo ou chame no WhatsApp.';
+      const texto = e.message || 'Não foi possível enviar agora. Tente de novo ou chame no WhatsApp.';
+      const alvo = e.dados?.campo ? $('cp-' + e.dados.campo) : e.dados?.erro === 'aceite_regras' ? aceite : null;
+      apontar(alvo, texto);
       enviar.disabled = false;
     }
   });
