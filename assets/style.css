@@ -335,3 +335,4 @@ footer { border-top: 4px solid var(--orange); }
 .pix-qr { width: 220px; max-width: 100%; height: auto; margin: 0 auto; image-rendering: pixelated; background: #fff; }
 .pedido-pix textarea { width: 100%; font-family: monospace; font-size: 0.8rem; resize: none; }
 .acomp-mapa { height: 320px; border-radius: 12px; overflow: hidden; margin: 0.5rem 0 1.25rem; border: 1px solid var(--light-gray); }
+.pedido-regras ul { margin: 0.5rem 0 0.75rem 1.2rem; color: var(--dark); font-size: 0.92rem; line-height: 1.5; }

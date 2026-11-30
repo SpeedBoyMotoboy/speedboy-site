@@ -67,6 +67,69 @@
   }
   servico.addEventListener('change', ajustarDetalhes);
 
+  // ── Detalhes da categoria e "Li e aceito" ──
+  // Com tipo de serviço, o sistema só aceita o pedido com os campos obrigatórios da categoria e o "Li e aceito"
+  // (tabela por categoria, 29/11/2026). Campos e regras vêm do /api/publico/info.
+  let regras = [];
+  const respostas = {};
+  const blocoCampos = $('bloco-campos');
+  const blocoRegras = $('bloco-regras');
+  const aceite = $('aceite');
+  const comServico = () => !$('urgente').checked && Boolean(servico.value);
+  const camposDoServico = () => {
+    const sv = comServico() ? servMeta.get(servico.value) : null;
+    return Array.isArray(sv?.campos) ? sv.campos : [];
+  };
+  function desenharCampos() {
+    const lista = camposDoServico();
+    blocoCampos.innerHTML = '';
+    blocoCampos.hidden = lista.length === 0;
+    if (lista.length) {
+      const nota = document.createElement('small');
+      nota.className = 'pedido-dica';
+      nota.textContent = 'Sem isso o motoboy pode voltar sem fazer o serviço.';
+      blocoCampos.append(nota);
+    }
+    for (const cp of lista) {
+      const id = `campo_${cp.id}`;
+      const rotulo = document.createElement('label');
+      rotulo.htmlFor = id;
+      rotulo.textContent = cp.rotulo + (cp.obrig ? '' : ' (opcional)');
+      let el;
+      if (cp.tipo === 'opcoes') {
+        el = document.createElement('select');
+        const vazio = document.createElement('option');
+        vazio.value = ''; vazio.textContent = 'Escolha…';
+        el.append(vazio);
+        for (const [v, rot] of cp.opcoes || []) {
+          const o = document.createElement('option');
+          o.value = v; o.textContent = rot;
+          el.append(o);
+        }
+      } else {
+        el = document.createElement('input');
+        el.maxLength = 300;
+        if (cp.tipo === 'numero') { el.type = 'number'; el.min = '1'; el.max = '50'; el.inputMode = 'numeric'; }
+      }
+      el.id = id;
+      el.value = respostas[cp.id] || '';
+      el.addEventListener('input', () => { respostas[cp.id] = el.value; });
+      el.addEventListener('change', () => { respostas[cp.id] = el.value; });
+      blocoCampos.append(rotulo, el);
+      if (cp.ajuda) {
+        const aj = document.createElement('small');
+        aj.className = 'pedido-dica';
+        aj.textContent = cp.ajuda;
+        blocoCampos.append(aj);
+      }
+    }
+    blocoRegras.hidden = !comServico();
+  }
+  // Primeiro campo obrigatório sem resposta (ou null).
+  const campoFaltando = () => camposDoServico().find((cp) => cp.obrig && !String(respostas[cp.id] || '').trim()) || null;
+  const lerRespostas = () => Object.fromEntries(camposDoServico().map((cp) => [cp.id, String(respostas[cp.id] || '').trim()]).filter(([, v]) => v));
+  servico.addEventListener('change', () => { aceite.checked = false; desenharCampos(); });
+
   // ── Um endereço só (o motoboy mais perto vai até lá) ──
   function ajustarLocais() {
     const so = umLocal.checked;
@@ -220,6 +283,9 @@
       servico.append(o);
     });
     servMeta = new Map(lista.map((s) => [String(s.id), s]));
+    regras = Array.isArray(info.regras) ? info.regras : [];
+    $('lista-regras').innerHTML = '';
+    for (const r of regras) { const li = document.createElement('li'); li.textContent = r; $('lista-regras').append(li); }
     temServicos = lista.length > 0;
     if (!temServicos) { servico.required = false; form.querySelector('label[for="servico"]').hidden = true; servico.hidden = true; }
     ajustarDetalhes();
@@ -286,6 +352,7 @@
     $('bloco-hora').hidden = urg;
     $('urgente-audio').hidden = !urg;
     servico.required = !urg && temServicos;
+    desenharCampos();
     if (urg && umLocal.checked) { umLocal.checked = false; ajustarLocais(); }
     $('rotulo-detalhes').textContent = urg ? 'Qual é a sua demanda?' : 'Detalhes da demanda';
     if (urg) {
@@ -309,6 +376,9 @@
         if (!escolhido[campo]) { erro.textContent = 'Escolha o endereço na lista de sugestões (com número).'; $(campo).focus(); return; }
       }
     }
+    const faltaCampo = campoFaltando();
+    if (faltaCampo) { erro.textContent = `Preencha: ${faltaCampo.rotulo}.`; $(`campo_${faltaCampo.id}`)?.focus(); return; }
+    if (comServico() && !aceite.checked) { erro.textContent = 'Leia as regras e marque "Li e aceito" para enviar.'; aceite.focus(); return; }
     if (!urgente.checked && ehOutros() && detalhes.value.trim().length < MIN_OUTROS) { erro.textContent = 'Em "Outros", descreva melhor a demanda.'; detalhes.focus(); return; }
     const cnpj = urgente.checked ? '' : $('cnpj').value.replace(/\D/g, '');
     if (cnpj && !cnpjValido(cnpj)) { erro.textContent = 'CNPJ inválido. Confira os números ou deixe em branco.'; $('cnpj').focus(); return; }
@@ -346,6 +416,8 @@
       requisito: ['grande', 'gg', 'ggg'].includes($('requisito').value) ? 'bau' : 'qualquer', // G, GG e GGG pedem baú no sistema
       tamanho: $('requisito').value, // G, GG e GGG cobram acréscimo no sistema
       servico_id: !urgente.checked && servico.value ? Number(servico.value) : undefined,
+      campos: comServico() ? lerRespostas() : undefined,
+      aceite: comServico() ? aceite.checked : undefined,
       site: form.querySelector('[name="site"]').value,
       hora_tipo: janela ? ht : undefined,
       hora: janela ? $('hora').value : undefined,
@@ -362,7 +434,12 @@
         // A conferência achou outro tipo de serviço: troca e reenvia uma vez.
         if (e.dados?.erro !== 'servico_diferente' || !e.dados.servico_id) throw e;
         servico.value = String(e.dados.servico_id);
-        r = await chamar('POST', '/api/publico/pedidos', { ...corpo, servico_id: e.dados.servico_id });
+        ajustarDetalhes();
+        desenharCampos();
+        // A nova categoria pede outros detalhes: o cliente preenche e envia de novo.
+        const falta = campoFaltando();
+        if (falta) throw new Error(`${e.message} Preencha "${falta.rotulo}" e envie de novo.`);
+        r = await chamar('POST', '/api/publico/pedidos', { ...corpo, servico_id: e.dados.servico_id, campos: lerRespostas() });
       }
       try { localStorage.setItem('speed_pedido', JSON.stringify({ nome: corpo.nome, cnpj: cnpj ? fmtCnpj(cnpj) : '' })); } catch (e) { /* sem armazenamento */ }
       if (typeof gtag !== 'undefined') {
