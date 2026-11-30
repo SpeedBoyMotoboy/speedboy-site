@@ -1,35 +1,35 @@
-// ── PEDIDO PELO SITE (/pedir/) ──
-// O formulário mora no site. Ao enviar:
-//   1) o pedido entra no Speed (SISTEMA_URL, em main.js), retido para aprovação;
-//   2) abre o WhatsApp da empresa (WHATS_PEDIDOS) com o pedido escrito, para combinar o valor.
-// Com GOOGLE_MAPS_CHAVE preenchida, endereço só vale se escolhido da lista do Google (com número).
+// ── PEDIDO PELO SITE (/pedir/), POR ETAPAS (30/11/2026) ──
+// 1 Demanda (texto curto + cartões de serviço) · 2 Coleta · 3 Entrega · 4 Detalhes · 5 Seus dados e confirmar.
+// Endereço pelo CEP (ViaCEP preenche rua, bairro e cidade); o cliente só põe número, complemento e referência.
+// Contato de quem entrega e de quem recebe é opcional. NF: só o CNPJ (BrasilAPI mostra o nome da empresa).
+// Sem preço no site (decisão do Luan, 30/11): ao enviar, o pedido entra no Speed (SISTEMA_URL, em main.js) e o
+// cliente segue para o WhatsApp da empresa (WHATS_PEDIDOS). Lá o robô confirma e manda o link com valor e Pix.
 (function () {
   const form = document.getElementById('pedido');
   if (!form) return;
   const API = (typeof SISTEMA_URL !== 'undefined' && SISTEMA_URL) || '';
-  const CHAVE = (typeof GOOGLE_MAPS_CHAVE !== 'undefined' && GOOGLE_MAPS_CHAVE) || '';
   const WHATS = (typeof WHATS_PEDIDOS !== 'undefined' && WHATS_PEDIDOS) || '5527999165959';
   const $ = (id) => document.getElementById(id);
   const erro = $('erro');
-  const enviar = $('enviar');
-  const servico = $('servico');
   const detalhes = $('detalhes');
-  const dica = $('dica-detalhes');
-  const umLocal = $('um-local');
-  const OUTROS = /^outros?$/i;
-  const MIN_OUTROS = 20;
+  const urgente = $('urgente');
+  const horaTipo = $('hora-tipo');
+  const aceite = $('aceite');
   const linkWhats = (texto) => `https://wa.me/${WHATS}?text=${encodeURIComponent(texto)}`;
+  const el = (tag, props = {}, ...filhos) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k in e) e[k] = v; else e.setAttribute(k, v);
+    }
+    filhos.flat().filter(Boolean).forEach((f) => e.append(f));
+    return e;
+  };
+  const val = (x) => ($(x)?.value || '').trim();
 
   const indisponivel = (motivo) => {
     form.innerHTML = '';
-    const p = document.createElement('p');
-    p.className = 'pedido-aviso';
-    p.append(motivo + ' Fale com a gente pelo ');
-    const a = document.createElement('a');
-    a.href = linkWhats('Olá Luan, preciso de um motoboy agora.');
-    a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'WhatsApp (27) 99916-5959';
-    p.append(a, '.');
-    form.append(p);
+    const a = el('a', { href: linkWhats('Olá Luan, preciso de um motoboy agora.'), target: '_blank', rel: 'noopener noreferrer', text: 'WhatsApp (27) 99916-5959' });
+    form.append(el('p', { class: 'pedido-aviso' }, motivo + ' Fale com a gente pelo ', a, '.'));
   };
 
   async function chamar(metodo, caminho, corpo) {
@@ -43,201 +43,268 @@
     return dados;
   }
 
-  let temServicos = true;
-  let servMeta = new Map();
-  // ── Tipo de serviço ──
-  const ehOutros = () => OUTROS.test(servico.selectedOptions[0]?.textContent.trim() || '');
-  function ajustarDetalhes() {
-    // Correios: preço fixo em qualquer distância; só precisa do endereço de onde buscar.
-    const sv = servMeta.get(servico.value);
-    if (sv && Number(sv.preco_fixo) > 0 && /correio/i.test(sv.nome)) {
-      if (!umLocal.checked) { umLocal.checked = true; ajustarLocais(); }
-      $('rotulo-entrega').textContent = 'Onde buscamos a encomenda?';
-      detalhes.placeholder = 'O que vai postar e se já tem código de postagem ou de devolução';
-      dica.textContent = `Correios: R$ ${String(sv.preco_fixo).replace('.', ',')} fixo, qualquer distância. O motoboy posta na agência mais próxima.`;
-      return;
-    }
-    if (ehOutros()) {
-      detalhes.placeholder = 'Qual serviço ou demanda? Conte o que fazer, onde, com quem falar e o horário';
-      dica.textContent = `Em "Outros", descreva bem a demanda (pelo menos ${MIN_OUTROS} letras) para avaliarmos.`;
-    } else {
-      detalhes.placeholder = 'O que vamos levar, com quem falar, horário, se precisa esperar ou voltar';
-      dica.textContent = 'Quanto mais detalhe, mais rápido passamos o valor.';
+  // ── Serviços: cartões com figurinha, cada um bem separado ──
+  const FIGURAS = [
+    [/document|encomenda/i, '📄'], [/notifica/i, '⚖️'], [/e-commerce|loja virtual/i, '🛍️'], [/urgente para empresa/i, '⚡'],
+    [/galp|\bcd\b/i, '🏭'], [/aeroporto|rodovi/i, '✈️'], [/cart[oó]rio|protocolo/i, '🏛️'], [/área externa/i, '📸'],
+    [/área interna/i, '🏠'], [/correios.*c[oó]digo/i, '📮'], [/correios/i, '✍️'], [/ida e volta/i, '🔁'], [/compra/i, '🛒'],
+    [/xerox|impress/i, '🖨️'], [/^coleta$/i, '📦'], [/outro/i, '💬'],
+  ];
+  const figura = (nome) => (FIGURAS.find(([re]) => re.test(nome)) || [null, '🛵'])[1];
+  // Palavras do texto do cliente que apontam um serviço (só sugere; quem escolhe é ele).
+  const PISTAS = [
+    [/galp[aã]o|doca|\bcd\b|eurolog|civit|tims/i, /galp/i], [/aeroporto|rodovi[aá]ria|latam|azul cargo|[aá]guia branca/i, /aeroporto/i],
+    [/cart[oó]rio|firma|protocol|certid/i, /cart[oó]rio/i], [/correio|postar|postagem|sedex|etiqueta/i, /correios.*c[oó]digo/i],
+    [/notifica/i, /notifica/i], [/foto|vistoria|fachada/i, /área externa/i], [/comprar|compra |farm[aá]cia|mercado (?!livre)/i, /compra/i],
+    [/ida e volta|e voltar|e trazer|buscar de volta/i, /ida e volta/i], [/xerox|imprimir|impress/i, /xerox/i],
+    [/mercado livre|shopee|loja virtual|e-?commerce/i, /e-commerce/i], [/document|envelope|contrato|papel|chave/i, /document/i],
+    [/caixa|pacote|encomenda|entregar|levar/i, /document|encomenda/i],
+  ];
+
+  let servicos = [];
+  let servicoId = '';
+  const sv = () => servicos.find((s) => String(s.id) === String(servicoId)) || null;
+  const nomeServico = () => sv()?.nome || '';
+  const ehCorreios = () => /correios/i.test(nomeServico());
+  // Serviço feito num lugar só (Correios: a agência é a mais próxima; vistoria: só o local).
+  const soLocal = () => /correios|vistoria/i.test(nomeServico());
+  const umEndereco = () => soLocal() || Boolean($('mesmo-local')?.checked);
+  const ehOutros = () => /^outros?$/i.test(nomeServico());
+
+  function montarServicos() {
+    const grade = $('servicos');
+    grade.innerHTML = '';
+    for (const s of servicos) {
+      const b = el('button', { type: 'button', class: 'servico-card', role: 'radio', 'aria-checked': 'false', 'data-id': String(s.id) },
+        el('span', { class: 'emoji', 'aria-hidden': 'true', text: figura(s.nome) }),
+        el('span', { class: 'nome', text: s.nome }));
+      b.addEventListener('click', () => escolher(String(s.id)));
+      grade.append(b);
     }
   }
-  servico.addEventListener('change', ajustarDetalhes);
-
-  // ── Um endereço só (o motoboy mais perto vai até lá) ──
-  function ajustarLocais() {
-    const so = umLocal.checked;
-    $('bloco-coleta').hidden = so;
-    $('coleta').required = !so;
-    $('rotulo-entrega').textContent = so ? 'Endereço do serviço' : 'Onde entregamos?';
+  function escolher(id) {
+    servicoId = id;
+    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === id)));
+    $('servicos').classList.remove('campo-erro');
+    $('sugestao').hidden = true;
+    erro.textContent = '';
+    montarCampos();
+    montarEtapas();
   }
-  umLocal.addEventListener('change', ajustarLocais);
+  detalhes.addEventListener('input', () => {
+    const t = detalhes.value;
+    const pista = PISTAS.find(([re]) => re.test(t));
+    const alvo = pista ? servicos.find((s) => pista[1].test(s.nome)) : null;
+    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.classList.toggle('sugerido', Boolean(alvo) && b.dataset.id === String(alvo.id)));
+    const dica = $('sugestao');
+    dica.hidden = !alvo || String(alvo.id) === servicoId;
+    if (alvo) {
+      dica.innerHTML = '';
+      const usar = el('button', { type: 'button', class: 'link-botao', text: `${figura(alvo.nome)} ${alvo.nome}` });
+      usar.addEventListener('click', () => escolher(String(alvo.id)));
+      dica.append('Parece ser: ', usar, ' (toque para escolher)');
+    }
+  });
 
-  // ── Horário: entregar até / coletar a partir de / agendar dia e hora ──
-  const horaTipo = $('hora-tipo');
+  // ── Endereço pelo CEP ──
+  const ufs = {};
+  function montarEndereco(bloco) {
+    const p = bloco.dataset.ponto; // col | ent
+    const id = (x) => `${p}-${x}`;
+    const coleta = p === 'col';
+    const campo = (nome, rotulo, props = {}, dica) => el('div', {},
+      el('label', { htmlFor: id(nome), text: rotulo }), el('input', { id: id(nome), maxLength: 120, ...props }), dica ? el('small', { class: 'pedido-dica', text: dica }) : null);
+    bloco.append(...[
+      !coleta ? el('label', { class: 'pedido-check', htmlFor: 'mesmo-local' }, el('input', { type: 'checkbox', id: 'mesmo-local' }), ' É no mesmo endereço da coleta') : null,
+      el('div', { class: 'endereco-campos', id: id('campos') },
+        el('div', { class: 'endereco-linha' },
+          campo('cep', 'CEP', { inputMode: 'numeric', maxLength: 9, placeholder: '00000-000', autocomplete: 'postal-code' }),
+          campo('numero', 'Número', { maxLength: 12, placeholder: 'Ex.: 325 ou S/N' })),
+        el('small', { class: 'cep-status', id: id('cep-status'), text: 'Digite o CEP: a rua, o bairro e a cidade aparecem sozinhos.' }),
+        campo('rua', 'Rua', { maxLength: 120, autocomplete: 'address-line1' }),
+        el('div', { class: 'endereco-linha' }, campo('bairro', 'Bairro'), campo('cidade', 'Cidade', { placeholder: 'Ex.: Vila Velha' })),
+        campo('compl', 'Complemento', { maxLength: 80, placeholder: 'Apto, bloco, sala, loja (opcional)' }),
+        campo('ref', 'Ponto de referência', { maxLength: 120, placeholder: 'Ex.: portão azul, ao lado da padaria (opcional)' })),
+      campo('contato', coleta ? 'Com quem falar na coleta' : 'Quem recebe', { maxLength: 80, placeholder: 'Nome e telefone (opcional)' },
+        coleta ? 'Se for loja ou ponto de coleta, pode deixar em branco.' : 'Se for loja ou ponto do Mercado Livre, pode deixar em branco.'),
+      !coleta ? campo('obs', 'Instrução na entrega', { maxLength: 200, placeholder: 'Ex.: deixar na portaria (opcional)' }) : null].filter(Boolean));
+    const cep = $(id('cep'));
+    const status = $(id('cep-status'));
+    let ultimo = '';
+    cep.addEventListener('input', async () => {
+      const d = cep.value.replace(/\D/g, '').slice(0, 8);
+      cep.value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+      if (d.length !== 8 || d === ultimo) return;
+      ultimo = d;
+      status.textContent = 'Buscando o CEP…';
+      try {
+        const r = await fetch(`https://viacep.com.br/ws/${d}/json/`).then((x) => x.json());
+        if (r.erro) { status.textContent = 'CEP não encontrado. Confira ou preencha a rua, o bairro e a cidade.'; return; }
+        if (r.logradouro) $(id('rua')).value = r.logradouro;
+        if (r.bairro) $(id('bairro')).value = r.bairro;
+        $(id('cidade')).value = r.localidade || '';
+        ufs[p] = r.uf || 'ES';
+        status.textContent = r.logradouro ? '✓ Endereço encontrado. Agora o número.' : 'CEP da cidade inteira: escreva a rua e o bairro.';
+        (r.logradouro ? $(id('numero')) : $(id('rua'))).focus();
+      } catch (e) {
+        status.textContent = 'Não consegui buscar o CEP agora. Preencha a rua, o bairro e a cidade.';
+      }
+    });
+  }
+  function lerEndereco(p) {
+    const numero = val(`${p}-numero`) || 'S/N';
+    const cep = val(`${p}-cep`);
+    const bairro = val(`${p}-bairro`);
+    const endereco = `${val(`${p}-rua`)}, ${numero}${bairro ? ` - ${bairro}` : ''}, ${val(`${p}-cidade`)} - ${ufs[p] || 'ES'}${cep ? `, ${cep}` : ''}`;
+    return { endereco, compl: val(`${p}-compl`), ref: val(`${p}-ref`), contato: val(`${p}-contato`), obs: val(`${p}-obs`) };
+  }
+  function conferirEndereco(p) {
+    for (const [x, msg] of [['rua', 'Escreva a rua (ou digite o CEP).'], ['numero', 'Falta o número. Sem número? Escreva S/N.'], ['cidade', 'Escreva a cidade.']]) {
+      if (!val(`${p}-${x}`)) return apontar($(`${p}-${x}`), msg);
+    }
+    return true;
+  }
+
+  // ── Campos do serviço (galpão, aeroporto…). Contato e referência vêm das etapas de endereço. ──
+  const DE_ENDERECO = { recebe: 'ent-contato', quem_entrega: 'col-contato', referencia: 'ent-ref' };
+  const deEndereco = (cpId) => {
+    const alvo = DE_ENDERECO[cpId];
+    // Serviço num lugar só: referência e contato são do próprio local (etapa da coleta).
+    return alvo && umEndereco() && alvo === 'ent-ref' ? 'col-ref' : alvo;
+  };
+  const respostas = {};
+  const camposDoServico = () => sv()?.campos || [];
+  function montarCampos() {
+    const lista = camposDoServico().filter((cp) => !DE_ENDERECO[cp.id]);
+    const bloco = $('bloco-campos');
+    bloco.innerHTML = '';
+    bloco.hidden = lista.length === 0;
+    if (lista.length) bloco.append(el('div', { class: 'pedido-campos-titulo', text: 'O motoboy precisa saber:' }));
+    for (const cp of lista) {
+      const id = 'cp-' + cp.id;
+      const label = el('label', { htmlFor: id, text: cp.rotulo }, !cp.obrig ? el('span', { class: 'opcional', text: ' (opcional)' }) : null);
+      let campo;
+      if (cp.tipo === 'opcoes') {
+        campo = el('select', { id }, el('option', { value: '', text: 'Escolha…' }), (cp.opcoes || []).map(([v, rot]) => el('option', { value: v, text: rot })));
+      } else {
+        campo = el('input', { id, maxLength: 300 });
+        if (cp.tipo === 'numero') { campo.type = 'number'; campo.min = '1'; campo.max = '50'; campo.inputMode = 'numeric'; }
+      }
+      campo.value = respostas[cp.id] || '';
+      campo.addEventListener(cp.tipo === 'opcoes' ? 'change' : 'input', () => { respostas[cp.id] = campo.value.trim(); campo.classList.remove('campo-erro'); });
+      bloco.append(...[label, campo, cp.ajuda ? el('small', { class: 'pedido-dica', text: cp.ajuda }) : null].filter(Boolean));
+    }
+  }
+  function respostasFinais() {
+    const r = {};
+    for (const cp of camposDoServico()) {
+      const v = deEndereco(cp.id) ? val(deEndereco(cp.id)) : (respostas[cp.id] || '');
+      if (v) r[cp.id] = v;
+    }
+    return r;
+  }
+
+  // ── Etapas ──
+  let etapas = [];
+  let atual = 0;
+  function montarEtapas() {
+    etapas = ['demanda', 'coleta', ...(soLocal() ? [] : ['entrega']), 'detalhes', 'confirmar'];
+    $('titulo-coleta').textContent = ehCorreios() ? 'Onde buscamos a encomenda?' : soLocal() ? 'Endereço do serviço' : 'Onde buscamos?';
+    const mesmo = Boolean($('mesmo-local')?.checked);
+    // Mesmo local: some o endereço da entrega, ficam só quem recebe e a instrução.
+    if ($('ent-campos')) $('ent-campos').hidden = mesmo;
+    if (atual >= etapas.length) atual = etapas.length - 1;
+    mostrar();
+  }
+  function mostrar() {
+    const nome = etapas[atual];
+    form.querySelectorAll('.etapa').forEach((s) => { s.hidden = s.dataset.etapa !== nome; });
+    $('etapa-conta').textContent = `Etapa ${atual + 1} de ${etapas.length}`;
+    $('etapa-barra').style.width = `${((atual + 1) / etapas.length) * 100}%`;
+    $('voltar').hidden = atual === 0;
+    const ultima = nome === 'confirmar';
+    $('seguir').hidden = ultima;
+    $('enviar').hidden = !ultima;
+    erro.textContent = '';
+    if (ultima) prepararConfirmacao();
+  }
+  function conferirEtapa() {
+    form.querySelectorAll('.campo-erro').forEach((c) => c.classList.remove('campo-erro'));
+    const nome = etapas[atual];
+    if (nome === 'demanda') {
+      if (detalhes.value.trim().length < 3) return apontar(detalhes, 'Conte em poucas palavras o que você precisa.');
+      if (!servicoId) return apontar($('servicos'), 'Escolha o tipo de serviço.');
+      if (ehOutros() && detalhes.value.trim().length < 20) return apontar(detalhes, 'Em "Outros", conte um pouco mais (o que fazer, onde, horário).');
+    }
+    if (nome === 'coleta') return conferirEndereco('col');
+    if (nome === 'entrega' && !$('mesmo-local').checked) return conferirEndereco('ent');
+    if (nome === 'detalhes') {
+      const ht = horaTipo.value;
+      if (['ate', 'apartir'].includes(ht) && !$('hora').value) return apontar($('hora'), 'Informe o horário.');
+      if (ht === 'agendar' && !$('hora-dia').value) return apontar($('hora-dia'), 'Escolha o dia e a hora.');
+      const falta = camposDoServico().find((cp) => cp.obrig && !DE_ENDERECO[cp.id] && !(respostas[cp.id] || '').trim());
+      if (falta) return apontar($('cp-' + falta.id), `Preencha: ${falta.rotulo}.`);
+      // Campo obrigatório que vem do endereço (ex.: ponto de referência): volta até ele.
+      const deEnd = camposDoServico().find((cp) => cp.obrig && deEndereco(cp.id) && !val(deEndereco(cp.id)));
+      if (deEnd) return voltarAoEndereco(deEndereco(deEnd.id), null);
+    }
+    return true;
+  }
+  function voltarAoEndereco(campoId, texto) {
+    irPara(campoId.startsWith('col') ? 'coleta' : 'entrega');
+    const c = $(campoId);
+    return apontar(c, texto || `Para este serviço, preencha: ${c.labels?.[0]?.textContent || 'este campo'}.`);
+  }
+  function irPara(nome) { const i = etapas.indexOf(nome); if (i >= 0) { atual = i; mostrar(); } }
+  $('seguir').addEventListener('click', () => {
+    if (conferirEtapa() !== true) return;
+    atual = Math.min(atual + 1, etapas.length - 1);
+    mostrar();
+    window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+  });
+  $('voltar').addEventListener('click', () => { atual = Math.max(0, atual - 1); mostrar(); });
+
+  // Erro sempre leva o cliente até o campo certo.
+  function apontar(campo, texto) {
+    erro.textContent = texto;
+    if (campo) {
+      campo.classList.add('campo-erro');
+      campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (campo.focus) campo.focus({ preventScroll: true });
+    }
+    return false;
+  }
+
+  // ── Horário ──
   function ajustarHora() {
     $('hora').hidden = !['ate', 'apartir'].includes(horaTipo.value);
     $('hora-dia').hidden = horaTipo.value !== 'agendar';
   }
   horaTipo.addEventListener('change', ajustarHora);
-  $('pronto-pix-copiar').addEventListener('click', async () => {
-    const campo = $('pronto-pix-codigo');
-    try { await navigator.clipboard.writeText(campo.value); } catch (e) { campo.select(); document.execCommand('copy'); }
-    $('pronto-pix-copiar').textContent = 'Copiado!';
-  });
 
-  // ── Endereço com sugestões do Google (Places API New) ──
-  const escolhido = { coleta: null, entrega: null }; // { endereco, lat, lon }
-  let places = null;
-  let sessao = null;
-
-  function carregarGoogle() {
-    if (!CHAVE) return Promise.resolve(null);
-    return new Promise((ok) => {
-      window.__speedMaps = () => ok(true);
-      const s = document.createElement('script');
-      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CHAVE)}&libraries=places&language=pt-BR&region=BR&loading=async&callback=__speedMaps`;
-      s.async = true;
-      s.onerror = () => ok(null);
-      document.head.append(s);
-    }).then(async (carregou) => {
-      if (!carregou) return null;
-      try { places = await google.maps.importLibrary('places'); return places; } catch (e) { return null; }
-    });
+  // ── Urgente ──
+  let acr = {};
+  function marcarUrgente() {
+    const urg = urgente.checked;
+    $('urgente-dica').textContent = urg
+      ? 'Ligado: motoboy em até 30 minutos para buscar.'
+      : 'Desligado: entrega normal, na rota, sem pressa.';
+    urgente.closest('.pedido-urgente').classList.toggle('ligado', urg);
   }
+  urgente.addEventListener('change', marcarUrgente);
+  if (/[?&]urgente=(1|sim|true)\b/i.test(location.search)) urgente.checked = true;
 
-  function ligarEndereco(campo) {
-    const input = $(campo);
-    const lista = $('sug-' + campo);
-    let espera = null;
-    let itens = [];
-    let ativo = -1;
-    const fechar = () => { lista.hidden = true; lista.innerHTML = ''; itens = []; ativo = -1; };
-
-    input.addEventListener('input', () => {
-      escolhido[campo] = null;
-      input.classList.remove('endereco-ok');
-      clearTimeout(espera);
-      const texto = input.value.trim();
-      if (!places || texto.length < 4) { fechar(); return; }
-      espera = setTimeout(async () => {
-        try {
-          if (!sessao) sessao = new places.AutocompleteSessionToken();
-          const { suggestions } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-            input: texto, sessionToken: sessao, language: 'pt-BR', region: 'br', includedRegionCodes: ['br'],
-            locationBias: { center: { lat: -20.3357855, lng: -40.2968724 }, radius: 50000 },
-          });
-          lista.innerHTML = '';
-          itens = (suggestions || []).map((s) => s.placePrediction).filter(Boolean).slice(0, 6);
-          itens.forEach((p, i) => {
-            const li = document.createElement('li');
-            li.textContent = p.text.toString();
-            li.addEventListener('mousedown', (ev) => { ev.preventDefault(); escolher(i); });
-            lista.append(li);
-          });
-          if (itens.length) {
-            const r = document.createElement('li');
-            r.className = 'rodape-google'; r.textContent = 'Sugestões do Google';
-            lista.append(r);
-          }
-          lista.hidden = !itens.length;
-          ativo = -1;
-        } catch (e) { fechar(); }
-      }, 250);
-    });
-
-    input.addEventListener('keydown', (ev) => {
-      if (lista.hidden || !itens.length) return;
-      const lis = [...lista.querySelectorAll('li:not(.rodape-google)')];
-      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-        ev.preventDefault();
-        ativo = (ativo + (ev.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length;
-        lis.forEach((li, i) => li.classList.toggle('ativo', i === ativo));
-      } else if (ev.key === 'Enter' && ativo >= 0) {
-        ev.preventDefault(); escolher(ativo);
-      } else if (ev.key === 'Escape') fechar();
-    });
-    input.addEventListener('blur', () => setTimeout(fechar, 150));
-
-    async function escolher(i) {
-      const pred = itens[i];
-      fechar();
-      if (!pred) return;
-      try {
-        const lugar = pred.toPlace();
-        await lugar.fetchFields({ fields: ['formattedAddress', 'location', 'addressComponents'] });
-        sessao = null; // a sessão do Google termina na escolha
-        const temNumero = (lugar.addressComponents || []).some((c) => (c.types || []).includes('street_number'));
-        input.value = lugar.formattedAddress || pred.text.toString();
-        if (!temNumero) {
-          erro.textContent = 'Esse endereço está sem número. Digite a rua com o número e escolha de novo.';
-          input.focus();
-          return;
-        }
-        erro.textContent = '';
-        escolhido[campo] = { endereco: input.value, lat: lugar.location.lat(), lon: lugar.location.lng() };
-        input.classList.add('endereco-ok');
-      } catch (e) {
-        erro.textContent = 'Não consegui confirmar esse endereço. Tente de novo.';
-      }
-    }
-  }
-  ligarEndereco('coleta');
-  ligarEndereco('entrega');
-
-  // ── CNPJ (opcional, para a nota fiscal) ──
-  function cnpjValido(c) {
-    if (!/^\d{14}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
-    const dv = (b, pesos) => { const s = pesos.reduce((t, p, i) => t + Number(b[i]) * p, 0) % 11; return s < 2 ? 0 : 11 - s; };
-    return dv(c, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(c[12]) && dv(c, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(c[13]);
-  }
-  const fmtCnpj = (c) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-
-  // Lembra nome e CNPJ de quem já pediu (só neste navegador).
-  try {
-    const g = JSON.parse(localStorage.getItem('speed_pedido') || '{}');
-    if (g.nome) $('nome').value = g.nome;
-    if (g.cnpj) $('cnpj').value = g.cnpj;
-  } catch (e) { /* sem armazenamento */ }
-
-  async function iniciar() {
-    if (!API) return indisponivel('Pedido pelo site em manutenção.');
-    let info;
-    try { info = await chamar('GET', '/api/publico/info'); } catch (e) { return indisponivel('Pedido pelo site indisponível agora.'); }
-    if (info.ativo === false) return indisponivel('Pedido pelo site indisponível agora.');
-    if (info.fechado) return indisponivel(`Estamos fechados agora (atendimento: ${info.fechado}).`);
-    const lista = Array.isArray(info.servicos) ? info.servicos : [];
-    servico.innerHTML = '';
-    const vazio = document.createElement('option');
-    vazio.value = ''; vazio.textContent = 'Escolha uma opção';
-    servico.append(vazio);
-    lista.forEach((s) => {
-      const o = document.createElement('option');
-      o.value = String(s.id); o.textContent = s.nome;
-      servico.append(o);
-    });
-    servMeta = new Map(lista.map((s) => [String(s.id), s]));
-    temServicos = lista.length > 0;
-    if (!temServicos) { servico.required = false; form.querySelector('label[for="servico"]').hidden = true; servico.hidden = true; }
-    ajustarDetalhes();
-    ajustarLocais();
-    aplicarAcrescimos(info.acrescimos);
-    soAgendamento(info.horario);
+  function aplicarAcrescimos(a) {
+    acr = a || {};
+    const opTam = (v) => $('requisito').querySelector(`option[value="${v}"]`);
+    if (acr.ggg_pct) { opTam('ggg').hidden = false; opTam('ggg').disabled = false; }
     marcarUrgente();
-    carregarGoogle();
   }
 
-  // Sábado, domingo, feriado nacional ou fora do horário: só corrida agendada (o sistema diz o motivo).
+  // Sábado, domingo, feriado ou fora do horário: só corrida agendada (o sistema diz o motivo).
   function soAgendamento(hz) {
     if (!hz || !hz.ativo || hz.aberto) return;
-    const aviso = document.createElement('p');
-    aviso.className = 'pedido-aviso';
-    aviso.setAttribute('role', 'status');
-    aviso.textContent = `${hz.motivo || 'Agora só aceitamos corridas agendadas.'} Pedido na hora: ${hz.texto}.`;
-    form.prepend(aviso);
+    form.prepend(el('p', { class: 'pedido-aviso', role: 'status', text: `${hz.motivo || 'Agora só aceitamos corridas agendadas.'} Pedido na hora: ${hz.texto}.` }));
     urgente.checked = false;
     urgente.disabled = true;
     urgente.closest('.pedido-urgente').style.display = 'none';
@@ -251,157 +318,172 @@
     ajustarHora();
   }
 
-  // Entrega urgente (chave): ligada = motoboy em até 30 minutos, valor maior. Anúncio pode abrir com ?urgente=1.
-  const urgente = $('urgente');
-  const dicaUrgente = $('urgente-dica');
-  // Urgente = formulário curto: sem tipo de serviço, quem recebe e CNPJ. Só coleta, entrega, tamanho (G/GG cobram a mais),
-  // a demanda em texto livre (ou áudio no WhatsApp) e o nome.
-  // Acréscimos vêm do sistema (Configurações do painel): o cliente vê a porcentagem antes de pedir.
-  let acr = {};
-  function aplicarAcrescimos(a) {
-    acr = a || {};
-    const opTam = (v) => $('requisito').querySelector(`option[value="${v}"]`);
-    if (acr.g_pct && opTam('grande')) opTam('grande').textContent = `Grande (G) — até 40 cm (+${acr.g_pct}%)`;
-    if (acr.gg_pct && opTam('gg')) opTam('gg').textContent = `Gigante (GG) — mais de 40 cm (+${acr.gg_pct}%)`;
-    // GGG (mais de 20 kg) só aparece quando o sistema avisa que cobra por ele.
-    if (acr.ggg_pct && opTam('ggg')) {
-      opTam('ggg').hidden = false;
-      opTam('ggg').disabled = false;
-      opTam('ggg').textContent = `Muito pesado (GGG) — mais de 20 kg (+${acr.ggg_pct}%)`;
-    }
-    if ((acr.g_pct || acr.gg_pct) && $('tamanho-dica')) {
-      $('tamanho-dica').textContent = `Pequeno e médio não têm acréscimo. G: +${acr.g_pct}%${acr.ggg_pct ? ',' : ' e'} GG: +${acr.gg_pct}%${acr.ggg_pct ? ` e GGG: +${acr.ggg_pct}%` : ''} sobre o valor da entrega`
-        + (acr.tamanho_ate_km ? ` (em corridas acima de ${acr.tamanho_ate_km} km o tamanho não tem acréscimo).` : '.');
-    }
+  // ── NF: só o CNPJ; a BrasilAPI mostra o nome da empresa ──
+  function cnpjValido(c) {
+    if (!/^\d{14}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
+    const dv = (b, pesos) => { const s = pesos.reduce((t, p, i) => t + Number(b[i]) * p, 0) % 11; return s < 2 ? 0 : 11 - s; };
+    return dv(c, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(c[12]) && dv(c, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(c[13]);
   }
-  function marcarUrgente() {
-    const urg = urgente.checked;
-    dicaUrgente.textContent = urg
-      ? `Ligado: motoboy em até 30 minutos para buscar. ${acr.urgente_pct ? `Acréscimo de ${acr.urgente_pct}% sobre o valor da entrega normal.` : 'Valor maior que a entrega normal.'} Pagamento por Pix na hora.`
-      : `Desligado: entrega normal, na rota, sem pressa (mais barata).${acr.urgente_pct ? ` Urgente: +${acr.urgente_pct}%.` : ''}`;
-    urgente.closest('.pedido-urgente').classList.toggle('ligado', urg);
-    $('bloco-tipo').hidden = urg;
-    $('bloco-extra').hidden = urg;
-    $('bloco-cnpj').hidden = urg;
-    $('bloco-hora').hidden = urg;
-    $('urgente-audio').hidden = !urg;
-    servico.required = !urg && temServicos;
-    if (urg && umLocal.checked) { umLocal.checked = false; ajustarLocais(); }
-    $('rotulo-detalhes').textContent = urg ? 'Qual é a sua demanda?' : 'Detalhes da demanda';
-    if (urg) {
-      detalhes.placeholder = 'Conte rapidinho: o que é e se tem algo importante (horário, com quem falar)';
-      dica.textContent = 'Só o essencial. O resto a gente confirma com você no WhatsApp.';
-    } else ajustarDetalhes();
+  const fmtCnpj = (c) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  let empresaNf = '';
+  $('quer-nf').addEventListener('change', () => { $('bloco-cnpj').hidden = !$('quer-nf').checked; });
+  $('cnpj').addEventListener('input', async () => {
+    const c = $('cnpj').value.replace(/\D/g, '');
+    const info = $('cnpj-empresa');
+    empresaNf = '';
+    if (c.length < 14) { info.textContent = ''; return; }
+    if (!cnpjValido(c)) { info.textContent = 'CNPJ inválido. Confira os números.'; return; }
+    $('cnpj').value = fmtCnpj(c);
+    info.textContent = 'Buscando a empresa…';
+    try {
+      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${c}`).then((x) => (x.ok ? x.json() : null));
+      empresaNf = r?.razao_social || '';
+      info.textContent = empresaNf ? `✓ ${empresaNf}${r.municipio ? ` — ${r.municipio}/${r.uf}` : ''}` : 'CNPJ válido.';
+    } catch (e) { info.textContent = 'CNPJ válido.'; }
+  });
+
+  // Lembra nome e CNPJ de quem já pediu (só neste navegador).
+  try {
+    const g = JSON.parse(localStorage.getItem('speed_pedido') || '{}');
+    if (g.nome) $('nome').value = g.nome;
+    if (g.cnpj) { $('quer-nf').checked = true; $('bloco-cnpj').hidden = false; $('cnpj').value = g.cnpj; }
+  } catch (e) { /* sem armazenamento */ }
+
+  // ── Montagem do pedido ──
+  function montarPedido() {
+    const so = umEndereco();
+    const col = lerEndereco('col');
+    const ent = so ? { ...col, contato: val('ent-contato') || col.contato, obs: val('ent-obs') } : lerEndereco('ent');
+    const ht = horaTipo.value;
+    const janela = ['ate', 'apartir'].includes(ht);
+    const textoHora = ht === 'ate' ? `Entregar até ${$('hora').value}` : ht === 'apartir' ? `Coletar a partir de ${$('hora').value}`
+      : ht === 'agendar' && $('hora-dia').value ? `Agendado para ${new Date($('hora-dia').value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '';
+    const cnpj = $('quer-nf').checked ? $('cnpj').value.replace(/\D/g, '') : '';
+    const tamanho = $('requisito').selectedOptions[0].textContent;
+    const desc = [
+      `Modalidade: ${urgente.checked ? 'URGENTE — motoboy em até 30 min' : 'Normal — na rota'}`,
+      (ehOutros() ? 'OUTROS: ' : '') + detalhes.value.trim(),
+      !so && col.compl ? `Compl. coleta: ${col.compl}` : '', !so && col.ref ? `Ref. coleta: ${col.ref}` : '',
+      ent.compl ? `Compl. ${so ? 'local' : 'entrega'}: ${ent.compl}` : '', ent.ref ? `Ref. ${so ? 'local' : 'entrega'}: ${ent.ref}` : '',
+      ent.obs ? `Na entrega: ${ent.obs}` : '',
+      `Tamanho: ${tamanho}`, cnpj ? `NF: CNPJ ${fmtCnpj(cnpj)}${empresaNf ? ` (${empresaNf})` : ''}` : '', so ? 'Apenas um endereço' : '',
+    ].filter(Boolean).join(' | ');
+    return {
+      so, col, ent, textoHora, cnpj, tamanho,
+      corpo: {
+        nome: val('nome'),
+        contato_whatsapp: true, // o WhatsApp do cliente chega pela mensagem que ele envia em seguida
+        urgente: urgente.checked,
+        descricao: desc,
+        requisito: ['grande', 'gg', 'ggg'].includes($('requisito').value) ? 'bau' : 'qualquer',
+        tamanho: $('requisito').value,
+        servico_id: servicoId ? Number(servicoId) : undefined,
+        site: form.querySelector('[name="site"]').value,
+        hora_tipo: janela ? ht : undefined,
+        hora: janela ? $('hora').value : undefined,
+        agendada_para: ht === 'agendar' ? $('hora-dia').value : undefined,
+        // Sem coordenada: o sistema acha o ponto pelo endereço completo (com CEP).
+        coleta: { endereco: col.endereco, lat: null, lon: null, contato: col.contato },
+        entrega: { endereco: ent.endereco, lat: null, lon: null, contato: ent.contato },
+        campos: camposDoServico().length ? respostasFinais() : undefined,
+        aceite: aceite.checked,
+      },
+    };
   }
-  if (/[?&]urgente=(1|sim|true)\b/i.test(location.search)) urgente.checked = true;
-  urgente.addEventListener('change', marcarUrgente);
+
+  // ── Confirmação: resumo (sem preço: o valor e o Pix vão pelo WhatsApp, decisão do Luan 30/11) ──
+  async function prepararConfirmacao() {
+    const p = montarPedido();
+    const resumo = $('resumo');
+    resumo.innerHTML = '';
+    const linha = (rot, txt) => { if (txt) resumo.append(el('div', {}, el('strong', { text: `${rot}: ` }), txt)); };
+    linha(`${figura(nomeServico())} Serviço`, `${nomeServico()}${urgente.checked ? ' · ⚡ urgente' : ''}`);
+    if (p.so) linha('📍 Endereço', p.col.endereco);
+    else { linha('📦 Coleta', p.col.endereco); linha('🏁 Entrega', p.ent.endereco); }
+    linha('🕐 Horário', p.textoHora);
+    linha('📝 O que é', detalhes.value.trim());
+  }
+
+  async function iniciar() {
+    if (!API) return indisponivel('Pedido pelo site em manutenção.');
+    let info;
+    try { info = await chamar('GET', '/api/publico/info'); } catch (e) { return indisponivel('Pedido pelo site indisponível agora.'); }
+    if (info.ativo === false) return indisponivel('Pedido pelo site indisponível agora.');
+    if (info.fechado) return indisponivel(`Estamos fechados agora (atendimento: ${info.fechado}).`);
+    servicos = Array.isArray(info.servicos) ? info.servicos : [];
+    montarServicos();
+    const ul = $('regras-lista');
+    (Array.isArray(info.regras) ? info.regras : []).forEach((r) => ul.append(el('li', { text: r })));
+    $('bloco-regras').hidden = ul.children.length === 0;
+    aplicarAcrescimos(info.acrescimos);
+    soAgendamento(info.horario);
+    montarEtapas();
+  }
+
+  form.querySelectorAll('.endereco-bloco').forEach(montarEndereco);
+  $('mesmo-local').addEventListener('change', montarEtapas);
+  $('pronto-pix-copiar').addEventListener('click', async () => {
+    const campo = $('pronto-pix-codigo');
+    try { await navigator.clipboard.writeText(campo.value); } catch (e) { campo.select(); document.execCommand('copy'); }
+    $('pronto-pix-copiar').textContent = 'Copiado!';
+  });
   marcarUrgente();
+  montarEtapas();
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (etapas[atual] !== 'confirmar') { $('seguir').click(); return; }
+    form.querySelectorAll('.campo-erro').forEach((c) => c.classList.remove('campo-erro'));
     erro.textContent = '';
-    const so = umLocal.checked;
-    const campos = ['servico', 'coleta', 'entrega', 'detalhes', 'nome'].map($).filter((c) => c.required && !c.hidden);
-    const falta = campos.find((c) => !c.value.trim());
-    if (falta) { erro.textContent = 'Preencha: ' + (form.querySelector(`label[for="${falta.id}"]`)?.textContent || 'campo obrigatório') + '.'; falta.focus(); return; }
-    if (places) {
-      for (const campo of so ? ['entrega'] : ['coleta', 'entrega']) {
-        if (!escolhido[campo]) { erro.textContent = 'Escolha o endereço na lista de sugestões (com número).'; $(campo).focus(); return; }
-      }
-    }
-    if (!urgente.checked && ehOutros() && detalhes.value.trim().length < MIN_OUTROS) { erro.textContent = 'Em "Outros", descreva melhor a demanda.'; detalhes.focus(); return; }
-    const cnpj = urgente.checked ? '' : $('cnpj').value.replace(/\D/g, '');
-    if (cnpj && !cnpjValido(cnpj)) { erro.textContent = 'CNPJ inválido. Confira os números ou deixe em branco.'; $('cnpj').focus(); return; }
-    const ht = urgente.checked ? '' : horaTipo.value;
-    const janela = ['ate', 'apartir'].includes(ht);
-    if (janela && !$('hora').value) { erro.textContent = 'Informe o horário.'; $('hora').focus(); return; }
-    if (ht === 'agendar' && !$('hora-dia').value) { erro.textContent = 'Escolha o dia e a hora.'; $('hora-dia').focus(); return; }
-    const textoHora = ht === 'ate' ? `Entregar até ${$('hora').value}` : ht === 'apartir' ? `Coletar a partir de ${$('hora').value}`
-      : ht === 'agendar' ? `Agendado para ${new Date($('hora-dia').value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '';
-
-    const ponto = (campo) => {
-      const e = escolhido[campo];
-      const compl = $(campo + '-compl').value.trim();
-      const base = e ? e.endereco : $(campo).value.trim();
-      // Sem coordenada do Google, o sistema procura o endereço no mapa: complemento atrapalha a busca
-      // e vai na descrição. Com coordenada, vai junto do endereço.
-      if (e) return { endereco: compl ? `${base} — ${compl}` : base, lat: e.lat, lon: e.lon, compl: '' };
-      return { endereco: base, lat: null, lon: null, compl };
-    };
-    const entrega = { ...ponto('entrega'), contato: [$('recebe').value.trim(), $('recebe-tel').value.trim()].filter(Boolean).join(' ') };
-    const coleta = so ? { endereco: entrega.endereco, lat: entrega.lat, lon: entrega.lon, compl: '' } : ponto('coleta');
-    const comCompl = (p) => (p.compl ? `${p.endereco} — ${p.compl}` : p.endereco);
-    const nomeServico = !urgente.checked && servico.value ? servico.selectedOptions[0].textContent.trim() : '';
-    const tamanho = $('requisito').selectedOptions[0].textContent;
-    const modalidade = urgente.checked ? 'URGENTE — motoboy em até 30 min' : 'Normal — na rota';
-    const desc = [`Modalidade: ${modalidade}`, (!urgente.checked && ehOutros() ? 'OUTROS: ' : '') + detalhes.value.trim(),
-      !so && coleta.compl ? `Compl. coleta: ${coleta.compl}` : '', entrega.compl ? `Compl. entrega: ${entrega.compl}` : '',
-      `Tamanho: ${tamanho}`, cnpj ? `CNPJ: ${fmtCnpj(cnpj)}` : '', so ? 'Apenas um endereço' : '']
-      .filter(Boolean).join(' | ');
-    const corpo = {
-      nome: $('nome').value.trim(),
-      contato_whatsapp: true, // o WhatsApp do cliente chega pela mensagem que ele envia em seguida
-      urgente: urgente.checked,
-      descricao: desc,
-      requisito: ['grande', 'gg', 'ggg'].includes($('requisito').value) ? 'bau' : 'qualquer', // G, GG e GGG pedem baú no sistema
-      tamanho: $('requisito').value, // G, GG e GGG cobram acréscimo no sistema
-      servico_id: !urgente.checked && servico.value ? Number(servico.value) : undefined,
-      site: form.querySelector('[name="site"]').value,
-      hora_tipo: janela ? ht : undefined,
-      hora: janela ? $('hora').value : undefined,
-      agendada_para: ht === 'agendar' ? $('hora-dia').value : undefined,
-      coleta: { endereco: coleta.endereco, lat: coleta.lat, lon: coleta.lon },
-      entrega: { endereco: entrega.endereco, lat: entrega.lat, lon: entrega.lon, contato: entrega.contato },
-    };
+    if (val('nome').length < 2) return apontar($('nome'), 'Escreva seu nome.');
+    const cnpjBruto = $('quer-nf').checked ? $('cnpj').value.replace(/\D/g, '') : '';
+    if (cnpjBruto && !cnpjValido(cnpjBruto)) return apontar($('cnpj'), 'CNPJ inválido. Confira os números ou desmarque a nota fiscal.');
+    if (!$('bloco-regras').hidden && !aceite.checked) return apontar(aceite, 'Leia as regras do pedido e marque "Li e aceito".');
+    const p = montarPedido();
+    const enviar = $('enviar');
     enviar.disabled = true;
     try {
       let r;
       try {
-        r = await chamar('POST', '/api/publico/pedidos', corpo);
+        r = await chamar('POST', '/api/publico/pedidos', p.corpo);
       } catch (e) {
         // A conferência achou outro tipo de serviço: troca e reenvia uma vez.
         if (e.dados?.erro !== 'servico_diferente' || !e.dados.servico_id) throw e;
-        servico.value = String(e.dados.servico_id);
-        r = await chamar('POST', '/api/publico/pedidos', { ...corpo, servico_id: e.dados.servico_id });
+        escolher(String(e.dados.servico_id));
+        irPara('confirmar');
+        r = await chamar('POST', '/api/publico/pedidos', { ...p.corpo, servico_id: e.dados.servico_id, campos: respostasFinais() });
       }
-      try { localStorage.setItem('speed_pedido', JSON.stringify({ nome: corpo.nome, cnpj: cnpj ? fmtCnpj(cnpj) : '' })); } catch (e) { /* sem armazenamento */ }
-      if (typeof gtag !== 'undefined') {
-        gtag('event', 'pedido_site_enviado', { event_category: 'conversion', event_label: nomeServico || 'sem_tipo' });
-      }
+      try { localStorage.setItem('speed_pedido', JSON.stringify({ nome: p.corpo.nome, cnpj: p.cnpj ? fmtCnpj(p.cnpj) : '' })); } catch (e) { /* sem armazenamento */ }
+      if (typeof gtag !== 'undefined') gtag('event', 'pedido_site_enviado', { event_category: 'conversion', event_label: nomeServico() || 'sem_tipo' });
+      const comExtras = (pt) => [pt.endereco, pt.compl, pt.ref && `ref.: ${pt.ref}`].filter(Boolean).join(' — ');
       const msg = [
         `Olá! Fiz o pedido #${r.id} pelo site 🛵`,
         `*Modalidade:* ${urgente.checked ? '⚡ Urgente (motoboy em até 30 min)' : 'Normal (na rota)'}`,
-        nomeServico && `*Serviço:* ${nomeServico}`,
-        so ? `*Endereço:* ${comCompl(entrega)}` : `*Coleta:* ${comCompl(coleta)}\n*Entrega:* ${comCompl(entrega)}`,
+        nomeServico() && `*Serviço:* ${nomeServico()}`,
+        p.so ? `*Endereço:* ${comExtras(p.col)}` : `*Coleta:* ${comExtras(p.col)}\n*Entrega:* ${comExtras(p.ent)}`,
         `*Detalhes:* ${detalhes.value.trim()}`,
-        `*Tamanho:* ${tamanho}`,
-        textoHora && `*Horário:* ${textoHora}`,
-        entrega.contato && `*Quem recebe:* ${entrega.contato}`,
-        `*Nome:* ${corpo.nome}`,
-        cnpj && `*CNPJ:* ${fmtCnpj(cnpj)}`,
-        r.codigo && `Acompanhar: https://www.speedboy.com.br/acompanhar/?c=${r.codigo}`,
-        r.pix && r.pix.codigo ? `Vou pagar pelo Pix (R$ ${Number(r.valor).toFixed(2).replace('.', ',')}).` : 'Pode me passar o valor?',
+        `*Tamanho:* ${p.tamanho}`,
+        p.textoHora && `*Horário:* ${p.textoHora}`,
+        p.ent.contato && `*Quem recebe:* ${p.ent.contato}`,
+        `*Nome:* ${p.corpo.nome}`,
+        p.cnpj && `*CNPJ:* ${fmtCnpj(p.cnpj)}`,
+        'Pode confirmar e me mandar o valor?',
       ].filter(Boolean).join('\n');
       const link = linkWhats(msg);
       form.hidden = true;
-      $('pronto-texto').textContent = `Seu pedido #${r.id} foi registrado. Agora envie a mensagem no WhatsApp da SpeedBoy: passamos o valor ali e, com o seu ok, o motoboy sai.`;
+      $('pronto-texto').textContent = `Seu pedido #${r.id} foi registrado. Agora envie a mensagem no WhatsApp da SpeedBoy: confirmamos o pedido e mandamos o link com o valor e o Pix.`;
       $('pronto-whats').href = link;
       if (r.codigo) $('pronto-acomp').href = `/acompanhar/?c=${encodeURIComponent(r.codigo)}`;
-      const comPix = Boolean(r.pix && r.pix.codigo);
-      if (comPix) {
-        $('pronto-texto').textContent = urgente.checked
-          ? `Pedido urgente #${r.id} registrado: o motoboy já está sendo chamado. Pague pelo Pix abaixo e envie a mensagem no WhatsApp da SpeedBoy.`
-          : `Pedido #${r.id} registrado. Pague pelo Pix abaixo e envie a mensagem no WhatsApp da SpeedBoy.`;
-        if (r.pix.qr) { $('pronto-pix-qr').src = r.pix.qr; $('pronto-pix-qr').hidden = false; }
-        $('pronto-pix-valor').textContent = `💰 Valor: R$ ${Number(r.valor).toFixed(2).replace('.', ',')}`;
-        $('pronto-pix-codigo').value = r.pix.codigo;
-        $('pronto-pix').hidden = false;
-      }
       $('pronto').hidden = false;
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (!comPix) setTimeout(() => { window.location.href = link; }, 600);
+      setTimeout(() => { window.location.href = link; }, 600);
     } catch (e) {
-      erro.textContent = e.message || 'Não foi possível enviar agora. Tente de novo ou chame no WhatsApp.';
+      const d = e.dados || {};
+      // Erro do sistema leva até o campo certo, na etapa certa.
+      if (d.campo && deEndereco(d.campo)) voltarAoEndereco(deEndereco(d.campo), e.message);
+      else if (d.campo) { irPara('detalhes'); apontar($('cp-' + d.campo), e.message); }
+      else if (d.erro === 'aceite_regras') apontar(aceite, e.message);
+      else apontar(null, e.message || 'Não foi possível enviar agora. Tente de novo ou chame no WhatsApp.');
       enviar.disabled = false;
     }
   });
