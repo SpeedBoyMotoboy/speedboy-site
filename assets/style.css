@@ -272,6 +272,34 @@ footer { background: var(--dark); color: rgba(255,255,255,0.6); padding: 3rem 2r
 .pedido-campos .pedido-campos-titulo { font-weight: 700; color: var(--blue); margin-top: 0.25rem; }
 .pedido-regras { background: #f5f7fb; border: 1.5px solid #cfd6e4; border-radius: 8px; padding: 0.9rem 1rem; margin-top: 1rem; }
 .pedido-regras ul { margin: 0.5rem 0 0.25rem 1.1rem; padding: 0; color: var(--dark); font-size: 0.9rem; line-height: 1.5; }
+/* Pedido por etapas (30/11/2026) */
+.etapas-barra { height: 6px; background: #e6eaf2; border-radius: 99px; overflow: hidden; }
+.etapas-barra span { display: block; height: 100%; width: 20%; background: var(--orange); transition: width .25s; }
+.etapas-conta { color: var(--gray); font-size: 0.85rem; margin: 0.35rem 0 0; }
+.etapa { display: flex; flex-direction: column; gap: 0.35rem; }
+.etapa[hidden], .etapas-botoes [hidden] { display: none !important; }
+.servicos-titulo { font-weight: 700; color: var(--dark); margin: 1rem 0 0.25rem; }
+.servicos-grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+@media (min-width: 640px) { .servicos-grade { grid-template-columns: repeat(3, 1fr); } }
+.servico-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; text-align: left; padding: 0.85rem 0.8rem; border: 2px solid #cfd6e4; border-radius: 12px; background: var(--white); color: var(--dark); font: inherit; cursor: pointer; min-height: 96px; transition: border-color .15s, background .15s; }
+.servico-card:hover { border-color: var(--blue); }
+.servico-card .emoji { font-size: 1.7rem; line-height: 1; }
+.servico-card .nome { font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
+.servico-card .preco { font-size: 0.8rem; color: var(--gray); }
+.servico-card.sugerido { border-color: var(--orange); }
+.servico-card[aria-checked="true"] { border-color: var(--blue); background: #eef3ff; box-shadow: 0 0 0 3px rgba(0,39,118,0.15); }
+.endereco-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.endereco-linha > div { display: flex; flex-direction: column; gap: 0.35rem; }
+.cep-status { font-size: 0.85rem; color: var(--gray); min-height: 1.1rem; }
+.etapas-botoes { display: flex; gap: 0.6rem; align-items: stretch; }
+.etapas-botoes .btn-primary { flex: 1; justify-content: center; border: 0; cursor: pointer; margin: 0.5rem 0 0.75rem; }
+.etapa-voltar { flex: 0 0 auto; margin: 0.5rem 0 0.75rem; padding: 0.9rem 1rem; border: 2px solid #cfd6e4; border-radius: 6px; background: var(--white); color: var(--dark); font: inherit; font-weight: 600; cursor: pointer; }
+.pedido-resumo { background: #f5f7fb; border-radius: 8px; padding: 0.9rem 1rem; margin-top: 1rem; font-size: 0.92rem; line-height: 1.55; }
+.pedido-resumo:empty { display: none; }
+.pedido-preco { font-size: 1.25rem; font-weight: 800; color: var(--blue); margin-top: 0.75rem; }
+.pedido-preco small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--gray); }
+.link-botao { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--blue); text-decoration: underline; cursor: pointer; }
+.servicos-grade.campo-erro { outline: 2px solid #c62828; outline-offset: 4px; border-radius: 12px; }
 .pedido-form .campo-erro { border-color: #c62828 !important; box-shadow: 0 0 0 3px rgba(198,40,40,0.15); }
 .pedido-pronto { text-align: center; padding: 2rem 1rem; }
 .pedido-pronto > i { font-size: 3.5rem; color: #2e7d32; }
