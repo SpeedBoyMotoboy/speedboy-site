@@ -431,15 +431,17 @@
       try {
         r = await chamar('POST', '/api/publico/pedidos', corpo);
       } catch (e) {
-        // A conferência achou outro tipo de serviço: troca e reenvia uma vez.
+        // A conferência achou outro tipo de serviço: troca, mostra os detalhes dele e pede para o cliente
+        // conferir e marcar o "Li e aceito" de novo (o valor mudou). Não reenvia sozinho.
         if (e.dados?.erro !== 'servico_diferente' || !e.dados.servico_id) throw e;
+        // No urgente o formulário não tem tipo de serviço nem detalhes: volta para o pedido normal com o tipo certo.
+        const eraUrgente = urgente.checked;
+        if (eraUrgente) { urgente.checked = false; marcarUrgente(); }
         servico.value = String(e.dados.servico_id);
+        aceite.checked = false;
         ajustarDetalhes();
         desenharCampos();
-        // A nova categoria pede outros detalhes: o cliente preenche e envia de novo.
-        const falta = campoFaltando();
-        if (falta) throw new Error(`${e.message} Preencha "${falta.rotulo}" e envie de novo.`);
-        r = await chamar('POST', '/api/publico/pedidos', { ...corpo, servico_id: e.dados.servico_id, campos: lerRespostas() });
+        throw new Error(`${e.message}${eraUrgente ? ' Para esse serviço o pedido segue pela rota (se precisar com urgência, chame no WhatsApp).' : ''} Preencha os detalhes, marque "Li e aceito" e envie de novo.`);
       }
       try { localStorage.setItem('speed_pedido', JSON.stringify({ nome: corpo.nome, cnpj: cnpj ? fmtCnpj(cnpj) : '' })); } catch (e) { /* sem armazenamento */ }
       if (typeof gtag !== 'undefined') {
