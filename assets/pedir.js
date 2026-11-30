@@ -2,8 +2,8 @@
 // 1 Demanda (texto curto + cartões de serviço) · 2 Coleta · 3 Entrega · 4 Detalhes · 5 Seus dados e confirmar.
 // Endereço pelo CEP (ViaCEP preenche rua, bairro e cidade); o cliente só põe número, complemento e referência.
 // Contato de quem entrega e de quem recebe é opcional. NF: só o CNPJ (BrasilAPI mostra o nome da empresa).
-// O preço aparece antes de confirmar (/api/publico/cotar). Ao enviar: o pedido entra no Speed (SISTEMA_URL,
-// em main.js) e o cliente vê o Pix ou segue para o WhatsApp da empresa (WHATS_PEDIDOS).
+// Sem preço no site (decisão do Luan, 30/11): ao enviar, o pedido entra no Speed (SISTEMA_URL, em main.js) e o
+// cliente segue para o WhatsApp da empresa (WHATS_PEDIDOS). Lá o robô confirma e manda o link com valor e Pix.
 (function () {
   const form = document.getElementById('pedido');
   if (!form) return;
@@ -24,7 +24,6 @@
     filhos.flat().filter(Boolean).forEach((f) => e.append(f));
     return e;
   };
-  const reais = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',').replace(',00', '')}`;
   const val = (x) => ($(x)?.value || '').trim();
 
   const indisponivel = (motivo) => {
@@ -78,8 +77,7 @@
     for (const s of servicos) {
       const b = el('button', { type: 'button', class: 'servico-card', role: 'radio', 'aria-checked': 'false', 'data-id': String(s.id) },
         el('span', { class: 'emoji', 'aria-hidden': 'true', text: figura(s.nome) }),
-        el('span', { class: 'nome', text: s.nome }),
-        s.a_partir ? el('span', { class: 'preco', text: `a partir de ${reais(s.a_partir)}` }) : null);
+        el('span', { class: 'nome', text: s.nome }));
       b.addEventListener('click', () => escolher(String(s.id)));
       grade.append(b);
     }
@@ -289,8 +287,8 @@
   function marcarUrgente() {
     const urg = urgente.checked;
     $('urgente-dica').textContent = urg
-      ? `Ligado: motoboy em até 30 minutos para buscar.${acr.urgente_pct ? ` Acréscimo de ${acr.urgente_pct}% sobre a entrega normal.` : ''} Pagamento por Pix na hora.`
-      : `Desligado: entrega normal, na rota, sem pressa (mais barata).${acr.urgente_pct ? ` Urgente: +${acr.urgente_pct}%.` : ''}`;
+      ? 'Ligado: motoboy em até 30 minutos para buscar.'
+      : 'Desligado: entrega normal, na rota, sem pressa.';
     urgente.closest('.pedido-urgente').classList.toggle('ligado', urg);
   }
   urgente.addEventListener('change', marcarUrgente);
@@ -299,9 +297,7 @@
   function aplicarAcrescimos(a) {
     acr = a || {};
     const opTam = (v) => $('requisito').querySelector(`option[value="${v}"]`);
-    if (acr.g_pct) opTam('grande').textContent = `Grande (G) — até 40 cm (+${acr.g_pct}%)`;
-    if (acr.gg_pct) opTam('gg').textContent = `Gigante (GG) — mais de 40 cm (+${acr.gg_pct}%)`;
-    if (acr.ggg_pct) { opTam('ggg').hidden = false; opTam('ggg').disabled = false; opTam('ggg').textContent = `Muito pesado (GGG) — mais de 20 kg (+${acr.ggg_pct}%)`; }
+    if (acr.ggg_pct) { opTam('ggg').hidden = false; opTam('ggg').disabled = false; }
     marcarUrgente();
   }
 
@@ -395,8 +391,7 @@
     };
   }
 
-  // ── Confirmação: resumo + preço antes de pedir ──
-  let cotacao = 0;
+  // ── Confirmação: resumo (sem preço: o valor e o Pix vão pelo WhatsApp, decisão do Luan 30/11) ──
   async function prepararConfirmacao() {
     const p = montarPedido();
     const resumo = $('resumo');
@@ -407,23 +402,6 @@
     else { linha('📦 Coleta', p.col.endereco); linha('🏁 Entrega', p.ent.endereco); }
     linha('🕐 Horário', p.textoHora);
     linha('📝 O que é', detalhes.value.trim());
-    const preco = $('preco');
-    preco.hidden = false;
-    preco.textContent = 'Calculando o valor…';
-    const minha = ++cotacao;
-    try {
-      const r = await chamar('POST', '/api/publico/cotar', {
-        coleta: p.corpo.coleta, entrega: p.corpo.entrega, servico_id: p.corpo.servico_id, tamanho: p.corpo.tamanho,
-        agendada: urgente.checked || Boolean(p.corpo.agendada_para), campos: p.corpo.campos,
-      });
-      if (minha !== cotacao) return;
-      preco.textContent = `💰 ${reais(r.valor)}`;
-      preco.append(el('small', { text: `${r.km ? `${String(r.km).replace('.', ',')} km · ` : ''}valor confirmado ao pedir${r.conferir ? ' (vamos conferir o endereço)' : ''}` }));
-    } catch (e) {
-      if (minha !== cotacao) return;
-      preco.textContent = '';
-      preco.append(el('small', { text: e.dados?.mensagem || 'O valor aparece ao pedir.' }));
-    }
   }
 
   async function iniciar() {
@@ -489,27 +467,16 @@
         p.ent.contato && `*Quem recebe:* ${p.ent.contato}`,
         `*Nome:* ${p.corpo.nome}`,
         p.cnpj && `*CNPJ:* ${fmtCnpj(p.cnpj)}`,
-        r.codigo && `Acompanhar: https://www.speedboy.com.br/acompanhar/?c=${r.codigo}`,
-        r.pix && r.pix.codigo ? `Vou pagar pelo Pix (${reais(r.valor)}).` : 'Pode me passar o valor?',
+        'Pode confirmar e me mandar o valor?',
       ].filter(Boolean).join('\n');
       const link = linkWhats(msg);
       form.hidden = true;
-      $('pronto-texto').textContent = `Seu pedido #${r.id} foi registrado. Agora envie a mensagem no WhatsApp da SpeedBoy: passamos o valor ali e, com o seu ok, o motoboy sai.`;
+      $('pronto-texto').textContent = `Seu pedido #${r.id} foi registrado. Agora envie a mensagem no WhatsApp da SpeedBoy: confirmamos o pedido e mandamos o link com o valor e o Pix.`;
       $('pronto-whats').href = link;
       if (r.codigo) $('pronto-acomp').href = `/acompanhar/?c=${encodeURIComponent(r.codigo)}`;
-      const comPix = Boolean(r.pix && r.pix.codigo);
-      if (comPix) {
-        $('pronto-texto').textContent = urgente.checked
-          ? `Pedido urgente #${r.id} registrado: o motoboy já está sendo chamado. Pague pelo Pix abaixo e envie a mensagem no WhatsApp da SpeedBoy.`
-          : `Pedido #${r.id} registrado. Pague pelo Pix abaixo e envie a mensagem no WhatsApp da SpeedBoy.`;
-        if (r.pix.qr) { $('pronto-pix-qr').src = r.pix.qr; $('pronto-pix-qr').hidden = false; }
-        $('pronto-pix-valor').textContent = `💰 Valor: ${reais(r.valor)}`;
-        $('pronto-pix-codigo').value = r.pix.codigo;
-        $('pronto-pix').hidden = false;
-      }
       $('pronto').hidden = false;
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (!comPix) setTimeout(() => { window.location.href = link; }, 600);
+      setTimeout(() => { window.location.href = link; }, 600);
     } catch (e) {
       const d = e.dados || {};
       // Erro do sistema leva até o campo certo, na etapa certa.
