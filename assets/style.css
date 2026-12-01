@@ -287,6 +287,9 @@ footer { background: var(--dark); color: rgba(255,255,255,0.6); padding: 3rem 2r
 .servico-card .nome { font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
 .servico-card .preco { font-size: 0.8rem; color: var(--gray); }
 .servico-card.sugerido { border-color: var(--orange); }
+.grupo-opcoes { margin-top: 0.75rem; }
+.grupo-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.servico-card.opcao { min-height: 64px; justify-content: center; }
 .servico-card[aria-checked="true"] { border-color: var(--blue); background: #eef3ff; box-shadow: 0 0 0 3px rgba(0,39,118,0.15); }
 .endereco-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .endereco-linha > div { display: flex; flex-direction: column; gap: 0.35rem; }

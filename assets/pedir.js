@@ -71,20 +71,52 @@
   const umEndereco = () => soLocal() || Boolean($('mesmo-local')?.checked);
   const ehOutros = () => /^outros?$/i.test(nomeServico());
 
+  // Correios e vistoria viram um cartão só; dentro, o cliente escolhe a opção (Luan, 01/12: economiza espaço).
+  const GRUPOS = [
+    { chave: 'correios', re: /^correios/i, nome: 'Correios — postagem', emoji: '📮', pergunta: 'Você já tem o código de postagem?',
+      opcao: (s) => (/c[oó]digo/i.test(s.nome) ? 'Sim, já tenho o código' : 'Não, o motoboy preenche os dados') },
+    { chave: 'vistoria', re: /^vistoria/i, nome: 'Vistoria com fotos', emoji: '📸', pergunta: 'Onde são as fotos?',
+      opcao: (s) => (/interna/i.test(s.nome) ? 'Área interna (dentro do imóvel)' : 'Área externa (fachada, rua)') },
+  ];
+  const grupoDe = (s) => GRUPOS.find((g) => g.re.test(s?.nome || ''));
   function montarServicos() {
     const grade = $('servicos');
     grade.innerHTML = '';
+    const feitos = new Set();
     for (const s of servicos) {
-      const b = el('button', { type: 'button', class: 'servico-card', role: 'radio', 'aria-checked': 'false', 'data-id': String(s.id) },
-        el('span', { class: 'emoji', 'aria-hidden': 'true', text: figura(s.nome) }),
-        el('span', { class: 'nome', text: s.nome }));
-      b.addEventListener('click', () => escolher(String(s.id)));
+      const g = grupoDe(s);
+      if (g && feitos.has(g.chave)) continue;
+      if (g) feitos.add(g.chave);
+      const ids = g ? servicos.filter((x) => g.re.test(x.nome)).map((x) => String(x.id)) : [String(s.id)];
+      const b = el('button', { type: 'button', class: 'servico-card', role: 'radio', 'aria-checked': 'false', 'data-id': ids[0], 'data-ids': ids.join(',') },
+        el('span', { class: 'emoji', 'aria-hidden': 'true', text: g ? g.emoji : figura(s.nome) }),
+        el('span', { class: 'nome', text: g ? g.nome : s.nome }));
+      b.addEventListener('click', () => (g ? abrirGrupo(g, ids) : escolher(String(s.id))));
       grade.append(b);
     }
   }
+  // Cartão de grupo: mostra as 2 opções logo abaixo da grade.
+  function abrirGrupo(g, ids) {
+    const caixa = $('grupo-opcoes');
+    caixa.innerHTML = '';
+    caixa.hidden = false;
+    caixa.append(el('p', { class: 'servicos-titulo', text: g.pergunta }),
+      el('div', { class: 'grupo-botoes' }, ids.map((id) => {
+        const s = servicos.find((x) => String(x.id) === id);
+        const b = el('button', { type: 'button', class: 'servico-card opcao', role: 'radio', 'aria-checked': String(servicoId === id), 'data-op': id },
+          el('span', { class: 'nome', text: g.opcao(s) }));
+        b.addEventListener('click', () => escolher(id));
+        return b;
+      })));
+    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.ids === ids.join(','))));
+    caixa.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
   function escolher(id) {
     servicoId = id;
-    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === id)));
+    const g = grupoDe(sv());
+    if (!g) { $('grupo-opcoes').hidden = true; $('grupo-opcoes').innerHTML = ''; }
+    $('grupo-opcoes').querySelectorAll('[data-op]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.op === id)));
+    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.ids.split(',').includes(id))));
     $('servicos').classList.remove('campo-erro');
     $('sugestao').hidden = true;
     erro.textContent = '';
@@ -95,13 +127,18 @@
     const t = detalhes.value;
     const pista = PISTAS.find(([re]) => re.test(t));
     const alvo = pista ? servicos.find((s) => pista[1].test(s.nome)) : null;
-    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.classList.toggle('sugerido', Boolean(alvo) && b.dataset.id === String(alvo.id)));
+    $('servicos').querySelectorAll('.servico-card').forEach((b) => b.classList.toggle('sugerido', Boolean(alvo) && b.dataset.ids.split(',').includes(String(alvo.id))));
     const dica = $('sugestao');
     dica.hidden = !alvo || String(alvo.id) === servicoId;
     if (alvo) {
       dica.innerHTML = '';
-      const usar = el('button', { type: 'button', class: 'link-botao', text: `${figura(alvo.nome)} ${alvo.nome}` });
-      usar.addEventListener('click', () => escolher(String(alvo.id)));
+      const g = grupoDe(alvo);
+      const usar = el('button', { type: 'button', class: 'link-botao', text: g ? `${g.emoji} ${g.nome}` : `${figura(alvo.nome)} ${alvo.nome}` });
+      usar.addEventListener('click', () => {
+        if (g) abrirGrupo(g, servicos.filter((x) => g.re.test(x.nome)).map((x) => String(x.id)));
+        else escolher(String(alvo.id));
+        $('sugestao').hidden = true;
+      });
       dica.append('Parece ser: ', usar, ' (toque para escolher)');
     }
   });
@@ -232,7 +269,7 @@
     form.querySelectorAll('.campo-erro').forEach((c) => c.classList.remove('campo-erro'));
     const nome = etapas[atual];
     if (nome === 'demanda') {
-      if (detalhes.value.trim().length < 3) return apontar(detalhes, 'Conte em poucas palavras o que você precisa.');
+      // O cartão já diz o que é (Luan, 01/12): o texto é opcional; os detalhes vêm na etapa "Detalhes".
       if (!servicoId) return apontar($('servicos'), 'Escolha o tipo de serviço.');
       if (ehOutros() && detalhes.value.trim().length < 20) return apontar(detalhes, 'Em "Outros", conte um pouco mais (o que fazer, onde, horário).');
     }
@@ -286,9 +323,11 @@
   let acr = {};
   function marcarUrgente() {
     const urg = urgente.checked;
+    // Aviso do acréscimo (Luan, 01/12): o cliente fica ciente antes de ligar.
+    const extra = acr.urgente_pct ? ` Acréscimo de ${acr.urgente_pct}% no valor total${acr.urgente_min ? ` (mínimo R$ ${acr.urgente_min})` : ''}.` : '';
     $('urgente-dica').textContent = urg
-      ? 'Ligado: motoboy em até 30 minutos para buscar.'
-      : 'Desligado: entrega normal, na rota, sem pressa.';
+      ? `Ligado: motoboy em até 30 minutos para buscar.${extra}`
+      : `Desligado: entrega normal, na rota. Ligado: motoboy em até 30 min, +${acr.urgente_pct || 30}% no valor${acr.urgente_min ? ` (mín. R$ ${acr.urgente_min})` : ''}.`;
     urgente.closest('.pedido-urgente').classList.toggle('ligado', urg);
   }
   urgente.addEventListener('change', marcarUrgente);

@@ -20,7 +20,7 @@
   <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16976838076"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-16976838076');</script>
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="/assets/style.css?v=etapas1">
+  <link rel="stylesheet" href="/assets/style.css?v=etapas2">
 </head>
 <body>
 <nav id="navbar">
@@ -74,11 +74,12 @@
             <small id="urgente-dica">Desligado: entrega normal, na rota, sem pressa.</small>
           </span>
         </label>
-        <label for="detalhes">Conte em poucas palavras</label>
+        <label for="detalhes">Conte em poucas palavras <span class="opcional">(opcional)</span></label>
         <textarea id="detalhes" name="detalhes" maxlength="500" rows="2" placeholder="Ex.: levar uma caixa da loja para um cliente em Vitória"></textarea>
         <p class="pedido-dica" id="sugestao" hidden></p>
         <p class="servicos-titulo">Escolha o tipo:</p>
         <div class="servicos-grade" id="servicos" role="radiogroup" aria-label="Tipo de serviço"><p class="pedido-dica">Carregando…</p></div>
+        <div id="grupo-opcoes" class="grupo-opcoes" hidden></div>
       </section>
 
       <!-- 2. Coleta -->
@@ -199,6 +200,6 @@
 </footer>
 
 <script src="/assets/main.js?v=pedir4"></script>
-<script src="/assets/pedir.js?v=20"></script>
+<script src="/assets/pedir.js?v=21"></script>
 </body>
 </html>
