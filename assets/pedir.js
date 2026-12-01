@@ -269,7 +269,7 @@
     form.querySelectorAll('.campo-erro').forEach((c) => c.classList.remove('campo-erro'));
     const nome = etapas[atual];
     if (nome === 'demanda') {
-      if (detalhes.value.trim().length < 3) return apontar(detalhes, 'Conte em poucas palavras o que você precisa.');
+      // O cartão já diz o que é (Luan, 01/12): o texto é opcional; os detalhes vêm na etapa "Detalhes".
       if (!servicoId) return apontar($('servicos'), 'Escolha o tipo de serviço.');
       if (ehOutros() && detalhes.value.trim().length < 20) return apontar(detalhes, 'Em "Outros", conte um pouco mais (o que fazer, onde, horário).');
     }
