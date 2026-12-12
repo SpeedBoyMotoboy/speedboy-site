@@ -4,6 +4,20 @@ Data: 12/07/2026 · Atualizado em 14/08/2026 (mudança de sede) e em 02/09/2026 
 
 ---
 
+## ✅ Status (11/12/2026)
+
+| Item | Status |
+|------|--------|
+| Avaliações atualizadas para 41 (conferido no perfil do Google em 11/12) — home e serviços empresariais | ✅ |
+| H1 da home sem espaço ("Vila Velhae") — o Google lia a palavra colada | ✅ |
+| Foto do topo (hero) de 352 KB para 202 KB (1600 px, sem perda visível) | ✅ |
+| Robô de links quebrados (`.github/workflows/links.yml`, lychee): internos a cada push, externos toda segunda | ✅ |
+| Robô de velocidade/SEO (`.github/workflows/lighthouse.yml` + `lighthouserc.json`): só avisa, não bloqueia | ✅ |
+
+Pendente com o dono: responder 2 avaliações novas no Google, horário de Natal/Ano-Novo na ficha, decidir analytics (Umami na VPS).
+
+---
+
 ## ✅ Status (14/08/2026)
 
 ### Mudança de sede — Jacaraípe/Serra → Centro de Vila Velha

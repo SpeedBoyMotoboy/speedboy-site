@@ -97,12 +97,23 @@ nav {
 
 /* ── PAGE HERO (inner pages) ── */
 .page-hero {
-  background: linear-gradient(120deg, rgba(0,27,84,0.92) 40%, rgba(212,160,23,0.4) 100%),
-              url('/assets/img/hero-motoboy-speedboy.webp') center/cover no-repeat;
-  min-height: 320px; display: flex; align-items: center;
+  /* Capa: foto definida por página com a classe .capa-* (lista no fim deste arquivo). */
+  --hero-img: url('/assets/img/capa-terceira-ponte.webp');
+  --hero-pos: center 64px; /* foto começa logo abaixo do menu fixo */
+  background: linear-gradient(120deg, rgba(0,27,84,0.9) 20%, rgba(0,27,84,0.62) 60%, rgba(212,160,23,0.28) 100%),
+              var(--hero-img) var(--hero-pos)/cover no-repeat;
+  background-color: var(--blue);
+  min-height: 360px; display: flex; align-items: center;
   padding: 6rem 2rem 3rem; text-align: center;
 }
+.page-hero h1, .page-hero p { text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
 .page-hero-inner { max-width: 700px; margin: 0 auto; }
+/* No computador o texto vai para a esquerda (alinhado ao conteúdo) e o motoboy da capa fica livre à direita. */
+@media (min-width: 901px) {
+  .page-hero { text-align: left; }
+  .page-hero-inner { max-width: 1100px; width: 100%; }
+  .page-hero-inner > * { max-width: 640px; }
+}
 .page-hero h1 { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: clamp(2.2rem, 5vw, 3.8rem); color: var(--white); text-transform: uppercase; line-height: 1; margin-bottom: 1rem; }
 .page-hero h1 span { color: var(--accent); }
 .page-hero p { color: rgba(255,255,255,0.75); font-size: 1.1rem; line-height: 1.6; }
@@ -371,3 +382,33 @@ footer { border-top: 4px solid var(--orange); }
 .pix-qr { width: 220px; max-width: 100%; height: auto; margin: 0 auto; image-rendering: pixelated; background: #fff; }
 .pedido-pix textarea { width: 100%; font-family: monospace; font-size: 0.8rem; resize: none; }
 .acomp-mapa { height: 320px; border-radius: 12px; overflow: hidden; margin: 0.5rem 0 1.25rem; border: 1px solid var(--light-gray); }
+
+/* ── CAPAS DAS PÁGINAS (12/12/2026) ──
+   Fotos geradas com IA (liberado pelo dono em 17/11/2026 para capas e fundos). A galeria segue só com
+   fotos reais. Cada capa tem versão -800 para celular. Página sem classe usa a Terceira Ponte. */
+.page-hero.capa-vila-velha-igreja-rosario { --hero-img: url('/assets/img/capa-vila-velha-igreja-rosario.webp'); }
+.page-hero.capa-vila-velha-farol-santa-luzia { --hero-img: url('/assets/img/capa-vila-velha-farol-santa-luzia.webp'); }
+.page-hero.capa-vila-velha-centro { --hero-img: url('/assets/img/capa-vila-velha-centro.webp'); }
+.page-hero.capa-vitoria-curva-da-jurema { --hero-img: url('/assets/img/capa-vitoria-curva-da-jurema.webp'); }
+.page-hero.capa-vitoria-praca-dos-namorados { --hero-img: url('/assets/img/capa-vitoria-praca-dos-namorados.webp'); }
+.page-hero.capa-vitoria-avenida { --hero-img: url('/assets/img/capa-vitoria-avenida.webp'); }
+.page-hero.capa-vitoria-entrega { --hero-img: url('/assets/img/capa-vitoria-entrega.webp'); }
+.page-hero.capa-aeroporto-vitoria { --hero-img: url('/assets/img/capa-aeroporto-vitoria.webp'); }
+.page-hero.capa-serra-mestre-alvaro { --hero-img: url('/assets/img/capa-serra-mestre-alvaro.webp'); }
+.page-hero.capa-serra-jacaraipe { --hero-img: url('/assets/img/capa-serra-jacaraipe.webp'); }
+.page-hero.capa-cariacica-moxuara { --hero-img: url('/assets/img/capa-cariacica-moxuara.webp'); }
+@media (max-width: 768px) {
+  .page-hero { --hero-img: url('/assets/img/capa-terceira-ponte-800.webp'); }
+  .page-hero[class] { --hero-pos: 72% center; }
+  .page-hero.capa-vila-velha-igreja-rosario { --hero-img: url('/assets/img/capa-vila-velha-igreja-rosario-800.webp'); }
+  .page-hero.capa-vila-velha-farol-santa-luzia { --hero-img: url('/assets/img/capa-vila-velha-farol-santa-luzia-800.webp'); }
+  .page-hero.capa-vila-velha-centro { --hero-img: url('/assets/img/capa-vila-velha-centro-800.webp'); }
+  .page-hero.capa-vitoria-curva-da-jurema { --hero-img: url('/assets/img/capa-vitoria-curva-da-jurema-800.webp'); }
+  .page-hero.capa-vitoria-praca-dos-namorados { --hero-img: url('/assets/img/capa-vitoria-praca-dos-namorados-800.webp'); }
+  .page-hero.capa-vitoria-avenida { --hero-img: url('/assets/img/capa-vitoria-avenida-800.webp'); }
+  .page-hero.capa-vitoria-entrega { --hero-img: url('/assets/img/capa-vitoria-entrega-800.webp'); }
+  .page-hero.capa-aeroporto-vitoria { --hero-img: url('/assets/img/capa-aeroporto-vitoria-800.webp'); }
+  .page-hero.capa-serra-mestre-alvaro { --hero-img: url('/assets/img/capa-serra-mestre-alvaro-800.webp'); }
+  .page-hero.capa-serra-jacaraipe { --hero-img: url('/assets/img/capa-serra-jacaraipe-800.webp'); }
+  .page-hero.capa-cariacica-moxuara { --hero-img: url('/assets/img/capa-cariacica-moxuara-800.webp'); }
+}

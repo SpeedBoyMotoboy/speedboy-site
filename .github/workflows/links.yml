@@ -1,0 +1,58 @@
+name: Links quebrados
+
+# Confere os links do site.
+# - Em todo push e PR: só links internos (rápido, sem depender de site de fora).
+# - Toda segunda de manhã: também os links externos. Se falhar, o GitHub avisa por e-mail.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 10 * * 1" # segunda, 7h de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  internos:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Links internos
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline
+            --root-dir ${{ github.workspace }}
+            --no-progress
+            './**/*.html'
+          fail: true
+
+  externos:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Links internos e externos
+        uses: lycheeverse/lychee-action@v2
+        with:
+          # Sites que bloqueiam robô (WhatsApp, Google, Instagram) ficam de fora:
+          # dariam erro falso toda semana.
+          args: >-
+            --root-dir ${{ github.workspace }}
+            --no-progress
+            --max-retries 3
+            --accept 200,206,429
+            --exclude 'wa\.me'
+            --exclude 'api\.whatsapp\.com'
+            --exclude 'google\.'
+            --exclude 'g\.page'
+            --exclude 'instagram\.com'
+            --exclude 'facebook\.com'
+            --exclude 'linkedin\.com'
+            --exclude 'fonts\.(googleapis|gstatic)\.com'
+            './**/*.html'
+          fail: true

@@ -33,7 +33,7 @@ e no WhatsApp Business. Contradição entre site e ficha derruba SEO local.
 | Horário | Seg a sex, 7h às 22h (atendimento) · coletas até 18h |
 | Cidades | Vila Velha · Vitória · Serra · Cariacica · Viana |
 | Coordenadas | -20.3357855, -40.2968724 |
-| Avaliações | 34 no Google, todas 5 estrelas |
+| Avaliações | 41 no Google, todas 5 estrelas (conferido 11/12/2026) |
 | Link de avaliação | https://g.page/r/CcIvid7UpMymEBE/review |
 
 A sede era em Jacaraípe/Serra e mudou para o Centro de Vila Velha. Serra continua
@@ -47,6 +47,10 @@ sendo cidade atendida — não apagar conteúdo sobre Serra, só não tratar com
 - **Não apagar nem redirecionar os artigos antigos do blog.** Têm histórico de indexação.
 - **Imagem de IA liberada pelo dono (17/11/2026)** para capas, fundos e blog. A **galeria de fotos**
   continua só com fotos reais de serviço feito. Prompts em `Imagens do site — prompts Nano Banana` (doc).
+- **Capas (12/12/2026):** fotos do Luan com a farda (Nano Banana). Home: `hero-orla-praia-da-costa.webp`.
+  Páginas internas: classe `capa-*` na `.page-hero` (lista no fim de `assets/style.css`); sem classe = Terceira
+  Ponte. Cada capa tem versão `-800.webp` para celular e o `preload` da página usa `media` para as duas.
+  `og-speedboy.jpg` (1200×630) é a mesma foto da orla. Faltam: aéreas de VV e Vitória (dono manda foto base).
 - **Estilo compartilhado vai em `assets/style.css`**, não no `<style>` de uma página só.
   Já houve bug de página interna sem container por causa disso.
 - **Paleta oficial (19/11/2026):** verde `#333F22`, ouro `#D4A017`, azul `#002776`, preto `#1A1A1A`. No CSS,
@@ -93,6 +97,14 @@ Sistema separado, no repositório `SpeedBoyMotoboy/Speed`. Páginas públicas de
 - **Lojistas — NÃO mostrar no site.** `/lojista/` existe (noindex, sem link no site) e leva ao pedido de lojas do
   sistema (`SISTEMA_ROTAS.lojista` = `/loja/`). O dono manda o link direto para cada loja. Não criar botão/menu para ela.
 - O menu passa a hambúrguer até 1024px (9 itens não cabem abaixo disso).
+
+## Robôs (GitHub Actions)
+
+- `links.yml` (lychee): links internos a cada push/PR; externos toda segunda. WhatsApp, Google e Instagram
+  ficam fora do teste externo (bloqueiam robô). Link interno quebrado = check vermelho no PR.
+- `lighthouse.yml` + `lighthouserc.json`: nota de velocidade, SEO e acessibilidade. Só avisa.
+- Página nova importante: incluir em `lighthouserc.json`.
+- Número de avaliações muda: atualizar a tabela NAP acima e as páginas (`grep -rn "avaliações no Google"`).
 
 ## Pendências conhecidas
 
