@@ -20,11 +20,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@400;500;600&display=swap">
-  <link rel="preload" as="image" href="/assets/img/hero-motoboy-speedboy.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/img/hero-orla-praia-da-costa-800.webp" media="(max-width: 768px)" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/img/hero-orla-praia-da-costa.webp" media="(min-width: 769px)" fetchpriority="high">
   <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16976838076"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-16976838076');</script>
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="/assets/style.css?v=paleta1">
+  <link rel="stylesheet" href="/assets/style.css?v=capas1">
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "LocalBusiness", "@id": "https://www.speedboy.com.br/#localbusiness", "name": "SpeedBoy Motoboy", "description": "Motoboy e serviços de diligência na Grande Vitória. Sede no Centro de Vila Velha, ES. Entregas expressas, documentos, cartório, notificações extrajudiciais e coleta em galpões.", "url": "https://www.speedboy.com.br/", "logo": "https://www.speedboy.com.br/assets/img/speedboy-logo.png", "image": "https://www.speedboy.com.br/assets/img/speedboy-logo.png", "telephone": "+5527999165959", "email": "speedboymotoboy@gmail.com", "priceRange": "$$", "currenciesAccepted": "BRL", "taxID": "46.178.859/0001-96", "address": {"@type": "PostalAddress", "streetAddress": "R. Henrique Laranja, 325 - Centro", "addressLocality": "Vila Velha", "addressRegion": "ES", "postalCode": "29106-690", "addressCountry": "BR"}, "geo": {"@type": "GeoCoordinates", "latitude": -20.3357855, "longitude": -40.2968724}, "hasMap": "https://maps.google.com/?q=-20.3357855,-40.2968724", "areaServed": [{"@type": "City", "name": "Vila Velha", "address": {"@type": "PostalAddress", "addressLocality": "Vila Velha", "addressRegion": "ES", "addressCountry": "BR"}}, {"@type": "City", "name": "Vitória", "address": {"@type": "PostalAddress", "addressLocality": "Vitória", "addressRegion": "ES", "addressCountry": "BR"}}, {"@type": "City", "name": "Serra", "address": {"@type": "PostalAddress", "addressLocality": "Serra", "addressRegion": "ES", "addressCountry": "BR"}}, {"@type": "City", "name": "Cariacica", "address": {"@type": "PostalAddress", "addressLocality": "Cariacica", "addressRegion": "ES", "addressCountry": "BR"}}, {"@type": "City", "name": "Viana", "address": {"@type": "PostalAddress", "addressLocality": "Viana", "addressRegion": "ES", "addressCountry": "BR"}}], "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "07:00", "closes": "22:00"}], "sameAs": ["https://www.instagram.com/speedboy_motoboy"]}
   </script>
@@ -37,7 +38,8 @@
 
     /* HERO */
     #inicio { position: relative; min-height: 100vh; display: flex; align-items: center; overflow: hidden; }
-    .hero-bg { position: absolute; inset: 0; background: url('/assets/img/hero-motoboy-speedboy.webp') center/cover no-repeat; animation: heroZoom 14s ease-in-out infinite alternate; }
+    .hero-bg { position: absolute; inset: 0; background: url('/assets/img/hero-orla-praia-da-costa.webp') 70% 40%/cover no-repeat; animation: heroZoom 14s ease-in-out infinite alternate; }
+    @media (max-width: 768px) { .hero-bg { background-image: url('/assets/img/hero-orla-praia-da-costa-800.webp'); background-position: 78% center; } }
     @keyframes heroZoom { from { transform: scale(1.04); } to { transform: scale(1.1); } }
     .hero-overlay { position: absolute; inset: 0; background: linear-gradient(120deg, rgba(0,27,84,0.88) 40%, rgba(212,160,23,0.32) 100%); }
     .hero-content { position: relative; z-index: 2; padding: 7rem 2rem 5rem; max-width: 820px; margin: 0 auto 0 8vw; }

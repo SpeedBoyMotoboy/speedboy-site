@@ -47,6 +47,10 @@ sendo cidade atendida — não apagar conteúdo sobre Serra, só não tratar com
 - **Não apagar nem redirecionar os artigos antigos do blog.** Têm histórico de indexação.
 - **Imagem de IA liberada pelo dono (17/11/2026)** para capas, fundos e blog. A **galeria de fotos**
   continua só com fotos reais de serviço feito. Prompts em `Imagens do site — prompts Nano Banana` (doc).
+- **Capas (12/12/2026):** fotos do Luan com a farda (Nano Banana). Home: `hero-orla-praia-da-costa.webp`.
+  Páginas internas: classe `capa-*` na `.page-hero` (lista no fim de `assets/style.css`); sem classe = Terceira
+  Ponte. Cada capa tem versão `-800.webp` para celular e o `preload` da página usa `media` para as duas.
+  `og-speedboy.jpg` (1200×630) é a mesma foto da orla. Faltam: aéreas de VV e Vitória (dono manda foto base).
 - **Estilo compartilhado vai em `assets/style.css`**, não no `<style>` de uma página só.
   Já houve bug de página interna sem container por causa disso.
 - **Paleta oficial (19/11/2026):** verde `#333F22`, ouro `#D4A017`, azul `#002776`, preto `#1A1A1A`. No CSS,
