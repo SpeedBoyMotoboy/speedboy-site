@@ -431,7 +431,7 @@ footer { border-top: 4px solid var(--orange); }
 @media (prefers-reduced-motion: reduce) { .mapa-anim .mb::after { animation: none; } }
 
 /* Topo da home: selo do fundador sobre a foto + balão "Fale comigo" apontando para o WhatsApp flutuante */
-.hero-fundador { position: absolute; z-index: 3; right: 7vw; bottom: 20%; display: flex; flex-direction: column; background: rgba(26,26,26,0.72); border-left: 4px solid var(--orange); padding: 0.4rem 0.75rem 0.4rem 0.65rem; border-radius: 0 6px 6px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.35); backdrop-filter: blur(4px); opacity: 0; animation: hfEntra 0.9s 0.9s ease forwards; }
+.hero-fundador { position: absolute; z-index: 3; right: 10vw; bottom: 37%; display: flex; flex-direction: column; background: rgba(26,26,26,0.72); border-left: 4px solid var(--orange); padding: 0.4rem 0.75rem 0.4rem 0.65rem; border-radius: 0 6px 6px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.35); backdrop-filter: blur(4px); opacity: 0; animation: hfEntra 0.9s 0.9s ease forwards; }
 .hf-nome { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; line-height: 1.05; color: #fff; text-transform: uppercase; }
 .hf-cargo { font-size: 0.66rem; font-weight: 700; color: var(--orange); letter-spacing: 0.5px; }
 @keyframes hfEntra { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
