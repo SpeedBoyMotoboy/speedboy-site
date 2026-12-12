@@ -397,6 +397,7 @@ footer { border-top: 4px solid var(--orange); }
 .page-hero.capa-serra-mestre-alvaro { --hero-img: url('/assets/img/capa-serra-mestre-alvaro.webp'); }
 .page-hero.capa-serra-jacaraipe { --hero-img: url('/assets/img/capa-serra-jacaraipe.webp'); }
 .page-hero.capa-cariacica-moxuara { --hero-img: url('/assets/img/capa-cariacica-moxuara.webp'); }
+.page-hero.capa-aeroporto-carga { --hero-img: url('/assets/img/capa-aeroporto-carga.webp'); }
 @media (max-width: 768px) {
   .page-hero { --hero-img: url('/assets/img/capa-terceira-ponte-800.webp'); }
   .page-hero[class] { --hero-pos: 72% center; }
@@ -411,4 +412,5 @@ footer { border-top: 4px solid var(--orange); }
   .page-hero.capa-serra-mestre-alvaro { --hero-img: url('/assets/img/capa-serra-mestre-alvaro-800.webp'); }
   .page-hero.capa-serra-jacaraipe { --hero-img: url('/assets/img/capa-serra-jacaraipe-800.webp'); }
   .page-hero.capa-cariacica-moxuara { --hero-img: url('/assets/img/capa-cariacica-moxuara-800.webp'); }
+  .page-hero.capa-aeroporto-carga { --hero-img: url('/assets/img/capa-aeroporto-carga-800.webp'); }
 }
