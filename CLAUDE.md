@@ -56,6 +56,8 @@ sendo cidade atendida — não apagar conteúdo sobre Serra, só não tratar com
 - **Paleta oficial (19/11/2026):** verde `#333F22`, ouro `#D4A017`, azul `#002776`, preto `#1A1A1A`. No CSS,
   `--orange` guarda o ouro (nome antigo). Destaque em texto usa `var(--accent)`: azul no fundo claro, ouro no
   fundo escuro (lista de blocos escuros no fim de `assets/style.css`). Texto sobre ouro é sempre preto.
+- **Fundos escuros em verde (12/12/2026):** cabeçalho, capa, diferenciais, FAQ, "Peça agora" e topo das páginas internas usam `--verde` (#333F22), não mais o azul. Azul fica em títulos e textos.
+- **Home (12/12/2026):** selo "Luan Dias · Fundador da SpeedBoy" na capa (some no celular), balão "Fale comigo" junto do WhatsApp flutuante, "Quem somos" com 5 faixas (`equipe-*.webp`, motoboys gerados no Gemini, siglas do mapa) e mapa animado em `#cidades` (`assets/mapa-motoboys.js`). Nome do dono no site: **Luan Dias**.
 - Links internos absolutos (`/blog/`, `/empresas.html`), nunca relativos.
 - `target="_blank"` sempre com `rel="noopener noreferrer"`.
 
