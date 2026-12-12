@@ -414,3 +414,16 @@ footer { border-top: 4px solid var(--orange); }
   .page-hero.capa-cariacica-moxuara { --hero-img: url('/assets/img/capa-cariacica-moxuara-800.webp'); }
   .page-hero.capa-aeroporto-carga { --hero-img: url('/assets/img/capa-aeroporto-carga-800.webp'); }
 }
+
+/* Mapa animado da home (seção #cidades) — motoboys rodando pela Grande Vitória */
+.mapa-cidades { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 2.5rem; align-items: center; margin-top: 2.5rem; }
+.mapa-cidades .cidades-grid { margin-top: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mapa-box { margin: 0; }
+.mapa-anim { position: relative; border-radius: 12px; overflow: hidden; border: 3px solid var(--orange); box-shadow: 0 14px 40px rgba(26,26,26,0.25); background: #333F22; aspect-ratio: 900 / 1390; }
+.mapa-anim img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mapa-anim .mb { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #333F22; border: 2px solid var(--orange); color: var(--orange); font: 800 9px/18px 'Barlow Condensed', 'Barlow', sans-serif; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.6); will-change: transform; pointer-events: none; }
+.mapa-anim .mb::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--orange); opacity: 0; animation: mb-ping 2s infinite; }
+@keyframes mb-ping { 0% { transform: scale(0.6); opacity: 0.8; } 100% { transform: scale(1.4); opacity: 0; } }
+.mapa-box figcaption { font-size: 0.78rem; color: var(--gray); margin-top: 0.6rem; text-align: center; line-height: 1.4; }
+@media (max-width: 860px) { .mapa-cidades { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; } .mapa-box { max-width: 460px; margin: 0 auto; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .mapa-anim .mb::after { animation: none; } }
